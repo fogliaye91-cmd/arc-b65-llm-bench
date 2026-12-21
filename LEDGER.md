@@ -36,6 +36,8 @@
 | WIN-019 | xe-serve v0.18.0，NemoChonk-Nano-95B-A7B，2×B65 TP2，MTP-K3，max_seq 262144 | Tier A：code 格 95.1 post-first tok/s（接受率 39.09%）· 普通短 prompt 格 90.38；prefill 4079@13617 / 3289@64505 tok/s；TTFT 0.140 s（38 tok）/ 3.34 s（13617 tok）/ 19.61 s（64505 tok） | unmeasured | 双卡 95B MoE 配置 | `results/20261220-nemochonk-xeserve-v0180/` | 2026-12-20 |
 | WIN-020 | xe-serve v0.18.0，Muse-Glimmer-1.5-30B-INT4（INT4 QAT W4A8 gs=256，KV int4 / SWA FP16），1×B65 TP1（device 1），1M ctx，DFlash-2 K=15 | Tier A：reasoning 107.15 / code 56.1 / 27K 摘要 45.87 / 88K 摘要 16.52 post-first tok/s；prefill 1530@18357 / 937@88306 tok/s；TTFT 0.339 s（186 tok）/ 12.00 s（18357 tok）/ 94.20 s（88306 tok）；1M max / 88306 实测 | unmeasured | 单卡 30B 配置 | `results/20261221-muse15-xeserve-v0180-1card/` | 2026-12-21 |
 | WIN-021 | xenithium-server v0.2.0，Qwen4-35B-Uncensored W4A16，KV int8-v4，1×B65 TP1（GPU0），1M ctx，DFlash2 | Tier A：reasoning 349.1 / code 218.94 / 27K 摘要 213.78 / 91K 摘要 217.68 post-first tok/s；prefill 5297@18929 / 4799@91565 tok/s；TTFT 0.037 s（77 tok）/ 3.57 s（18929 tok）/ 19.08 s（91565 tok）；1M max / 91565 实测 | unmeasured | 单卡 35B uncensored 配置 | `results/20261221-uncensored-xenithium-v020-1card/` | 2026-12-21 |
+| WIN-022 | B-Line v1.4.2-rc1（TP2），Muse-Glimmer-1.5-30B（W4-g32 + 本地生成的 QAT g256 overlay，DBlaze-P7，int4 KV，131072 ctx，8 槽，prefix-cache 8 GiB，kv-spill ram） | HTTP 端到端（含 prefill）greedy 600 tok n=3 中位 162.7 tok/s（GSM8K 202.4 / 中文 161.9 / 代码 162.7；xhigh）；sampled T=1/p=0.95/k=64：GSM8K 170.4 / 中文 99.6；prefill 2536@168 tok/s；接受率 22–29%；TTFT / 长上下文 / 质量未测 | unmeasured | 双卡 B-Line 路线（对照上游 2×B70 约 0.70×） | archived (not in repo) | 2026-12-21 |
+| WIN-023 | B-Line v1.4.2-rc1（TP2，MTP-3），NemoChonk-Nano-95B-A7B（MXFP4 专家 + Q8_0 dense，KV int8-v4，16384 ctx） | HTTP 端到端（含 prefill）greedy 76.2 tok/s（208 tok 单次）/ 85.8（74 tok 短答）；prefill 322@25 tok/s；TTFT / 长上下文未测；单次未做 n=3 | unmeasured | 双卡 B-Line 路线（对照上游 2×B70 约 0.7×） | archived (not in repo) | 2026-12-21 |
 
 ## 存疑项（不封死，待核实）
 
@@ -43,4 +45,4 @@
 |---|---|---|
 | OPEN-001 | `lspci` 报两卡 LnkCap 2.5GT/s x1，物理不可能（608 GB/s 的卡 35B 权重数十秒装完）；疑为内部虚拟端口读数 | 待用内核日志/实测带宽核实；核实前任何报告不得引用该读数 |
 
-> 说明：WIN-006~019 覆盖 2026-12-17 ~ 2026-12-20，WIN-020~021 为 2026-12-21 单卡（1×B65）补充（按日期升序追加）。这些条目全部为 Tier A 自用参考、`parity unmeasured`，按标准 §5.3 只能作为速度观察，不是最终答案速度。
+> 说明：WIN-006~019 覆盖 2026-12-17 ~ 2026-12-20，WIN-020~021 为 2026-12-21 单卡（1×B65）补充，WIN-022~023 为 2026-12-21 B-Line v1.4.2-rc1 双卡首测（HTTP 端到端口径）（按日期升序追加）。这些条目全部为 Tier A 自用参考、`parity unmeasured`，按标准 §5.3 只能作为速度观察，不是最终答案速度。
