@@ -34,6 +34,8 @@
 | WIN-017 | xe-serve v0.17.0，DeepSeek-V4.1-Flash-1214 EXL3 2.25bpw + DSpark K=5，2×B65 PP2，`--moe-host-gb 80` | Tier A：decode 27.33 post-first tok/s（greedy，接受率 61.97%）；prefill 1173@13402 / 1498@63480 tok/s；同日 `--moe-host-gb 32` 为 21.2 tok/s | unmeasured | 双卡 763B 主机分层配置 | archived (not in repo) | 2026-12-20 |
 | WIN-018 | xe-serve v0.18.0，Muse-Glimmer-1.5-30B-INT4，2×B65 TP2，1M ctx，DFlash-2 K=15 | Tier A：decode 95.23 post-first tok/s（接受率 19.02%，较 v0.17.0 +2.5%）；prefill 2719@13298 / 2118@62448 tok/s；TTFT 0.188 s（172 tok）/ 4.89 s（13298 tok）/ 29.49 s（62448 tok） | unmeasured | 双卡 30B 配置 | `results/20261220-muse15-xeserve-v0180/` | 2026-12-20 |
 | WIN-019 | xe-serve v0.18.0，NemoChonk-Nano-95B-A7B，2×B65 TP2，MTP-K3，max_seq 262144 | Tier A：code 格 95.1 post-first tok/s（接受率 39.09%）· 普通短 prompt 格 90.38；prefill 4079@13617 / 3289@64505 tok/s；TTFT 0.140 s（38 tok）/ 3.34 s（13617 tok）/ 19.61 s（64505 tok） | unmeasured | 双卡 95B MoE 配置 | `results/20261220-nemochonk-xeserve-v0180/` | 2026-12-20 |
+| WIN-020 | xe-serve v0.18.0，Muse-Glimmer-1.5-30B-INT4（INT4 QAT W4A8 gs=256，KV int4 / SWA FP16），1×B65 TP1（device 1），1M ctx，DFlash-2 K=15 | Tier A：reasoning 107.15 / code 56.1 / 27K 摘要 45.87 / 88K 摘要 16.52 post-first tok/s；prefill 1530@18357 / 937@88306 tok/s；TTFT 0.339 s（186 tok）/ 12.00 s（18357 tok）/ 94.20 s（88306 tok）；1M max / 88306 实测 | unmeasured | 单卡 30B 配置 | `results/20261221-muse15-xeserve-v0180-1card/` | 2026-12-21 |
+| WIN-021 | xenithium-server v0.2.0，Qwen4-35B-Uncensored W4A16，KV int8-v4，1×B65 TP1（GPU0），1M ctx，DFlash2 | Tier A：reasoning 349.1 / code 218.94 / 27K 摘要 213.78 / 91K 摘要 217.68 post-first tok/s；prefill 5297@18929 / 4799@91565 tok/s；TTFT 0.037 s（77 tok）/ 3.57 s（18929 tok）/ 19.08 s（91565 tok）；1M max / 91565 实测 | unmeasured | 单卡 35B uncensored 配置 | `results/20261221-uncensored-xenithium-v020-1card/` | 2026-12-21 |
 
 ## 存疑项（不封死，待核实）
 
@@ -41,4 +43,4 @@
 |---|---|---|
 | OPEN-001 | `lspci` 报两卡 LnkCap 2.5GT/s x1，物理不可能（608 GB/s 的卡 35B 权重数十秒装完）；疑为内部虚拟端口读数 | 待用内核日志/实测带宽核实；核实前任何报告不得引用该读数 |
 
-> 说明：WIN-006~019 覆盖 2026-12-17 ~ 2026-12-20 的轮次（按日期升序追加）。这些条目全部为 Tier A 自用参考、`parity unmeasured`，按标准 §5.3 只能作为速度观察，不是最终答案速度。
+> 说明：WIN-006~019 覆盖 2026-12-17 ~ 2026-12-20，WIN-020~021 为 2026-12-21 单卡（1×B65）补充（按日期升序追加）。这些条目全部为 Tier A 自用参考、`parity unmeasured`，按标准 §5.3 只能作为速度观察，不是最终答案速度。

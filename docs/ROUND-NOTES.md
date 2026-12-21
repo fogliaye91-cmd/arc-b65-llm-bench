@@ -2,6 +2,7 @@
 
 > 与 `README.md` 的横评主表配套：逐轮口径变化、配置 A/B、接受率复核等补充说明。数字以 `results/` 与 `LEDGER.md` 为准。
 
+- **2026-12-21 单卡补充（1×B65，Tier A 4 格，server default，n=3，冷前缀）**：Muse-Glimmer-1.5-30B 1×B65 xe-serve v0.18.0（device 1，kv int4，1M ctx，DFlash-2 K=15）：reasoning 107.15 / code 56.1 / 27K 摘要 45.87 / 88K 摘要 16.52 tok/s，prefill 1530@18357 / 937@88306，TTFT 0.339 s / 12.00 s@18K / 94.20 s@88K；Qwen4-35B-Uncensored 1×B65 xenithium-server v0.2.0（TP1 GPU0，KV int8-v4，1M ctx）：reasoning 349.1 / code 218.94 / 27K 摘要 213.78 / 91K 摘要 217.68 tok/s，prefill 5297@18929 / 4799@91565，TTFT 0.037 s / 3.57 s@19K / 19.08 s@92K。口径注意：这两轮用 harness Tier A 4 格（reasoning 格）；表中 12-19/12-20 的 xe-serve 行是短 prompt coding 格，不可直接比。测量期间停掉 xenithium-qwen4-2card，测完已恢复。
 - **2026-12-20 xe-serve v0.18.0（2×B65，n=3）**：Muse Glimmer 95.23 tok/s（v0.17.0 为 92.95，+2.5%；接受率 19.02% vs 15.09%，target_layer_ids 修复生效）；NemoChonk code 格 95.1（v0.17.0 为 105.9，接受率 39.09% vs 47.56%，属采样波动范围），普通短 prompt 格 90.38（v0.17.0 为 83.91，+7.7%）；prefill 4079@13617 / 3289@64505。
 - **2026-12-20 xe-serve v0.17.0（2×B65，n=3）**：Muse 92.95 tok/s（rc.1 同配置 77.85，+19.4%；接受率 15.09%）；NemoChonk code 格 105.9（接受率 47.56%）、普通短 prompt 格 83.91；DeepSeek-V4.1-Flash 27.33 tok/s（greedy，DSpark=5，接受率 61.97%），prefill 1173@13402 / 1498@63480。
 - **2026-12-19 agent 任务测速（NemoChonk，xe-serve v0.16.1，2×B65）**：模拟 agent 环境，两个真实前端编码任务。任务 1：38 轮 / 68 次工具调用（失败 7）/ 平均 prompt 141,443 tok / 输出中位 1,011 tok/步 / decode 中位 88.7 tok/s；任务 2：58 轮 / 68 次工具调用（失败 10）/ 平均 prompt 119,968 tok / decode 中位 102.5 tok/s；两任务前缀缓存命中 97.7% / 98.3%。

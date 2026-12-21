@@ -1,0 +1,35 @@
+{
+ "run_id": "20261221-uncensored-xenithium-v020-1card",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 1,
+  "vram_each_gb": 32.5,
+  "bandwidth_gbs": 608,
+  "topology": "1×B65 TP1 (GPU0)"
+ },
+ "engine": {
+  "name": "xenithium-server",
+  "version_or_commit": "v0.2.0"
+ },
+ "model": {
+  "family": "Qwen4-35B-Uncensored",
+  "quant_repo": "omitted (local weights directory)"
+ },
+ "quant_disclosure": {
+  "weights": "W4A16",
+  "activations": "server default",
+  "kv": "int8-v4"
+ },
+ "runtime": {
+  "context_tokens": 1048576,
+  "sampling": "server default (speed) / greedy temp=0 (parity, quality)",
+  "drafter": "DFlash2 (tree 7 / wide 7, mtp depth 3)"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier": "A",
+  "n": 3,
+  "date_utc": "2026-12-21",
+  "notes": "single-card run via existing unit xenithium-uncensored-1card (TP1, GPU0, reserve 0.9, kv-lend on, expert-exchange on, prefill-chunk 4096, prefix-cache 8GiB); server default sampling"
+ }
+}

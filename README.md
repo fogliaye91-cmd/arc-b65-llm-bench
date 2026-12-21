@@ -47,13 +47,16 @@
 **Notable Trends：**
 - `nemochonk-mistral` 在 `xe-serve` 系列上 decode 连续回退、prefill 小幅提升：`v0.16.1` 116.4 → `v0.17.0` 105.9 → `v0.18.0` 95.1 tok/s（prefill 3.8k → 4.1k → 4.1k `@13-14K`）；同期 spec 接受率 57.7% → 47.6% → 39.1%，属采样波动范围，未定位到引擎回归。
 - `deepseek-v4.1-flash-1214`：`v0.16.0` 33.9（reasoning 短格）→ `v0.16.1-opt` 25.0 → `v0.17.0` 27.3 tok/s（`--moe-host-gb 80`，比 32G 的 21.2 高约 29%）。注意 `v0.17.0` 的 prefill 测点为 63.5K、`v0.16.0` 为 89.8K，两者只能作量级参考。
+- **2026-12-21 单卡补充（Tier A 4 格 / server default）**：`qwen4-35b-uncensored` 1×B65 `xenithium v0.2.0` **349.1** tok/s（与双卡 480.8 同为 Tier A reasoning 格，约 −27%）；`muse-glimmer-1.5-30b` 1×B65 `xe-serve v0.18.0` **107.2** tok/s（code 格 56.1，27K 摘要 45.9，88K 摘要 16.5）。注意：旧表中 xe-serve 行的 decode 是短 prompt coding 格，与本轮 Tier A reasoning 格口径不同，不能直接与 95.2 / 77.9 比大小。
 - `muse-glimmer-1.5-30b` 单卡→双卡收益有限：`v0.17.0-rc.1` 单卡 67.1 → 双卡 77.9 tok/s（+16%，prefill 1.6k→2.7k 提升更大），`v0.18.0` 双卡 95.2；说明该模型 decode 受 drafter 接受率（12–20%）制约而非带宽。
 
 <details>
-<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-20，共 36 行）</b></summary>
+<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-20，共 38 行）</b></summary>
 
 | 日期 | 模型名称 | 量化情况 | 卡数 | 使用引擎 | decode 速度 | prefill 速度 | 上下文长度 | 首字时间 TTFT | 并发数量 | 测速方式 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-21 | muse-glimmer-1.5-30b ★ | 权重 INT4 QAT（W4A8，gs=256；KV 全局 int4 / SWA FP16） | 1×B65 | xe-serve v0.18.0（TP1，device 1） | 107.15 tok/s | 1530 tok/s @ 18357 tok | 1M max / 88306 实测 | 0.339 s（186 tok）/ 12.00 s（18357 tok）/ 94.20 s（88306 tok） | C1（单请求） | bench 测速（Tier A 4 格） |
+| 2026-12-21 | qwen4-35b-uncensored ★ | 权重 W4A16（KV int8-v4） | 1×B65 | xenithium-server v0.2.0（TP1，GPU0） | 349.1 tok/s | 5297 tok/s @ 18929 tok | 1M max / 91565 实测 | 0.037 s（77 tok）/ 3.57 s（18929 tok）/ 19.08 s（91565 tok） | C1（单请求） | bench 测速（Tier A 4 格） |
 | 2026-12-20 | muse-glimmer-1.5-30b ★ | 权重 INT4 QAT（W4A8，gs=256；KV 全局 int4 / SWA FP16） | 2×B65 | xe-serve v0.18.0（TP2） | 95.23 tok/s | 2719 tok/s @ 13298 tok | 1M max / 62448 实测 | 0.188 s（172 tok）/ 4.89 s（13298 tok）/ 29.49 s（62448 tok） | C1（单请求） | bench 测速 |
 | 2026-12-20 | nemochonk-mistral ★ | 权重 MXFP4 专家 + FP8 dense（KV FP8） | 2×B65 | xe-serve v0.18.0（TP2） | 95.1 tok/s | 4079 tok/s @ 13617 tok | 262K max / 64505 实测 | 0.140 s（38 tok）/ 3.34 s（13617 tok）/ 19.61 s（64505 tok） | C1（单请求） | bench 测速 |
 | 2026-12-20 | muse-glimmer-1.5-30b ★ | 权重 INT4 QAT（W4A8，gs=256；KV 全局 int4 / SWA FP16） | 2×B65 | xe-serve v0.17.0（TP2） | 92.95 tok/s | 2746 tok/s @ 13300 tok | 1M max / 62449 实测 | 0.176 s（172 tok）/ 4.84 s（13300 tok）/ 29.48 s（62449 tok） | C1（单请求） | bench 测速 |
