@@ -201,4 +201,4 @@ results/<run_id>/
 | §5.2 质量题库 | `harness/run_bench.py --suite quality`（10 题，双口径） | Tier B/C 题库需扩充 |
 | §5.3 spec_parity | `harness/run_bench.py --suite parity` + `fixtures/parity-prompts.json` | 题库目前 20 题，需扩到 ≥50/≥100 |
 | §8.2 布局 | `results/<run_id>/` | 早期轮次 raw 未完整归档进本仓库 |
-| §10 台账 | `LEDGER.md` | 已建立并回填早期踩坑（DNR-001~003、OPEN-001）；后续轮次待补 |
+| §10 台账 | `LEDGER.md` | 已建立并回填 DNR-001~003、OPEN-001 与 WIN-001~019（2026-12-07 ~ 2026-12-20，按日期升序） |
