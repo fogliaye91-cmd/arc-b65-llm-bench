@@ -30,7 +30,7 @@
 - 并发：除注明外均为 C1（单请求）
 - 所有数字均为 **Tier A（自用参考）**；`parity=unmeasured` 的条目**仅作速度观察**，不是该模型的「答案速度」（标准 §5.3）
 
-## 横向对比表（精选最优 · 截至 2026-12-20）
+## 横向对比表（精选最优 · 截至 2026-12-22）
 
 > 统一说明：除非特别注明，均为 **C1 单请求**、客户端单调钟 `bench` 测速（Tier A 自用参考）。`parity=unmeasured` 仅作速度观察。TTFT 三格为「短 prompt / 中长上下文 / 长上下文」，`@` 后是 prompt token 数。
 
@@ -39,12 +39,13 @@
 | **qwen4-35b-uncensored** | W4A16 | 2×B65 | xenithium `v0.1.0` | **480.8** | 6.8k `@19K` | 31ms / — / 14.2s`@92K` | 1M / 92K | `unmeasured` |
 | **qwen4-35b-a3b** | W4A16 | 2×B65 | intel-arc-infer `v1.9.1` | **401.8** | 8.9k `@92K` | 84ms / — / 10.3s`@92K` | 1M / 98K | `unmeasured` |
 | **qwen4-35b-a3b** | W4A16 | 1×B65 | xenithium `v0.2.0` | **369.3** | 4.7k `@92K` | 38ms / — / 19.6s`@92K` | 1M / 92K | `unmeasured` |
-| **qwen38-flash-next** | W4A16 | 2×B65 | xenithium `v0.1.0` | **154.0** | 2.9k `@19K` | 133ms / — / 32.0s`@92K` | 262K / 92K | `unmeasured` |
+| **qwen38-flash-next** | int3 experts + int4 g64 | 2×B65 | intel-arc-infer `v1.12.0` | **231.5** | 3.8k `@19K` | 394ms / 4.96s`@19K` / 22.1s`@92K` | 262K / 92K | `unmeasured` |
 | **nemochonk-mistral** | MXFP4+FP8 | 2×B65 | xe-serve `v0.18.0` | **95.1** | 4.1k `@14K` | 140ms / 3.34s`@14K` / 19.6s`@65K` | 262K / 65K | `unmeasured` |
 | **muse-glimmer-1.5-30b** | INT4 QAT | 2×B65 | xe-serve `v0.18.0` | **95.2** | 2.7k `@13K` | 188ms / 4.89s`@13K` / 29.5s`@62K` | 1M / 62K | `unmeasured` |
 | **deepseek-v4.1-flash-1214** | EXL3 2.25bpw | 2×B65 | xe-serve `v0.17.0` (PP2) | **27.3** | 1.5k `@63K` | 1.34s / 11.4s`@13K` / 42.4s`@63K` | 131K / 63K | `unmeasured` |
 
 **Notable Trends：**
+- **2026-12-22 Qwen3.8-Flash-Next × intel-arc-inference-server v1.12.0（官方推荐 int3 专家导出，2×B65 TP2，DFlash2，262K ctx，bf16 KV）**：Tier A reasoning 格 **231.5** tok/s（code 139.3 / 27K 摘要 148.2 / 91K 摘要 137.8）；prefill 3826`@19K` / 4151`@92K`；TTFT 0.394s / 4.96s`@19K` / 22.1s`@92K`；sanity 12/12；`spec_parity unmeasured`。较旧行 2026-12-10 xenithium v0.1.0（154.0，同 262K/92K 测点）高约 50%，但引擎与量化不同，仅作量级参考。
 - `nemochonk-mistral` 在 `xe-serve` 系列上 decode 连续回退、prefill 小幅提升：`v0.16.1` 116.4 → `v0.17.0` 105.9 → `v0.18.0` 95.1 tok/s（prefill 3.8k → 4.1k → 4.1k `@13-14K`）；同期 spec 接受率 57.7% → 47.6% → 39.1%，属采样波动范围，未定位到引擎回归。
 - `deepseek-v4.1-flash-1214`：`v0.16.0` 33.9（reasoning 短格）→ `v0.16.1-opt` 25.0 → `v0.17.0` 27.3 tok/s（`--moe-host-gb 80`，比 32G 的 21.2 高约 29%）。注意 `v0.17.0` 的 prefill 测点为 63.5K、`v0.16.0` 为 89.8K，两者只能作量级参考。
 - **2026-12-21 B-Line v1.4.2-rc1 双卡首测（⚠️ HTTP 端到端口径，含 prefill，不是 post-first tokSOut）**：`muse-glimmer-1.5-30b`（W4-g32 + QAT g256 overlay，DBlaze-P7，int4 KV，131K ctx）greedy 600 tok n=3 中位 **162.7** tok/s（GSM8K 风格 202.4 / 中文 161.9 / 代码 162.7；xhigh；`low` 掉到 89.5，接受率 9%），sampled T=1/p=0.95/k=64：GSM8K 170.4 / 中文 99.6；prefill 2536@168；接受率 22–29%；对比上游 2×B70（greedy 292.4 / sampled 243.7）约 0.70×（20 vs 32 Xe 核）。`nemochonk-nano-95b-a7b`（MXFP4+Q8 包，TP2 int8-v4，16K ctx，MTP-3）greedy **76.2** tok/s（208 tok 单次）/ 85.8（74 tok 短答），prefill 322@25，约 0.7× 2×B70（114–120），单次测量未做 n=3。TTFT / 长上下文 / 质量均未测，`spec_parity unmeasured`。**不可与表中 post-first 数字直接比较**。
@@ -52,10 +53,11 @@
 - `muse-glimmer-1.5-30b` 单卡→双卡收益有限：`v0.17.0-rc.1` 单卡 67.1 → 双卡 77.9 tok/s（+16%，prefill 1.6k→2.7k 提升更大），`v0.18.0` 双卡 95.2；说明该模型 decode 受 drafter 接受率（12–20%）制约而非带宽。
 
 <details>
-<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-20，共 40 行）</b></summary>
+<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-22，共 41 行）</b></summary>
 
 | 日期 | 模型名称 | 量化情况 | 卡数 | 使用引擎 | decode 速度 | prefill 速度 | 上下文长度 | 首字时间 TTFT | 并发数量 | 测速方式 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-22 | qwen38-flash-next ★ | 权重 int3 专家 + int4 g64（KV bf16） | 2×B65 | intel-arc-inference-server v1.12.0（TP2，DFlash2） | 231.54 tok/s | 3826.41 tok/s @ 18961 tok | 262K max / 91596 实测 | 0.394 s（105 tok）/ 4.96 s（18961 tok）/ 22.06 s（91596 tok） | C1（单请求） | bench 测速 |
 | 2026-12-21 | muse-glimmer-1.5-30b ★ | 权重 W4-g32 + QAT g256（KV int4） | 2×B65 | B-Line v1.4.2-rc1（TP2，DBlaze-P7） | 162.7 tok/s | 2536 tok/s @ 168 tok | 131072 max / 未测长文 | 未测 | C1（单请求） | HTTP 端到端（含 prefill，xhigh，n=3 中位） |
 | 2026-12-21 | nemochonk-nano-95b-a7b ★ | 权重 MXFP4 专家 + Q8_0 dense（KV int8-v4） | 2×B65 | B-Line v1.4.2-rc1（TP2，MTP-3） | 76.2 tok/s | 322 tok/s @ 25 tok | 16384 max / 未测长文 | 未测 | C1（单请求） | HTTP 端到端（greedy，单次） |
 | 2026-12-21 | muse-glimmer-1.5-30b ★ | 权重 INT4 QAT（W4A8，gs=256；KV 全局 int4 / SWA FP16） | 1×B65 | xe-serve v0.18.0（TP1，device 1） | 107.15 tok/s | 1530 tok/s @ 18357 tok | 1M max / 88306 实测 | 0.339 s（186 tok）/ 12.00 s（18357 tok）/ 94.20 s（88306 tok） | C1（单请求） | bench 测速（Tier A 4 格） |

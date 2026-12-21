@@ -1,0 +1,331 @@
+{
+ "schema": 1,
+ "tool": "arc-b65-llm-bench/run_bench.py",
+ "protocol": "xenithium-standard-v1",
+ "model": "qwen3.8-flash-next",
+ "sampling": "temperature=0 (greedy)",
+ "timing_source": "client monotonic, streaming SSE, usage from include_usage",
+ "suites": {
+  "speed": {
+   "suite": "speed",
+   "tier": "A",
+   "n": 3,
+   "cache_state": "cold per measured run (unique entropy prefix)",
+   "cells": {
+    "p0_code_g1024": {
+     "cell": "p0_code_g1024",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 0.4168,
+      "e2e_s": 7.787,
+      "post_first_rate": 139.27,
+      "cold_input_rate": 196.74,
+      "tpot_s": 0.0072,
+      "prompt_tokens": 82,
+      "completion_tokens": 1024
+     },
+     "runs": [
+      {
+       "ttft_s": 0.4168,
+       "e2e_s": 7.5775,
+       "prompt_tokens": 82,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 142.87,
+       "tpot_s": 0.007,
+       "cold_input_rate": 196.74,
+       "sha256": "9199383aedad1aa4",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 0.4416,
+       "e2e_s": 7.787,
+       "prompt_tokens": 82,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 139.27,
+       "tpot_s": 0.00718,
+       "cold_input_rate": 185.69,
+       "sha256": "1c5021f669446e34",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 0.4007,
+       "e2e_s": 7.7902,
+       "prompt_tokens": 79,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 138.44,
+       "tpot_s": 0.00722,
+       "cold_input_rate": 197.15,
+       "sha256": "eeeba2839c94b9fe",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p0_reasoning_g1024": {
+     "cell": "p0_reasoning_g1024",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 0.3941,
+      "e2e_s": 1.8268,
+      "post_first_rate": 231.54,
+      "cold_input_rate": 266.57,
+      "tpot_s": 0.0043,
+      "prompt_tokens": 105,
+      "completion_tokens": 335
+     },
+     "runs": [
+      {
+       "ttft_s": 0.3941,
+       "e2e_s": 1.8268,
+       "prompt_tokens": 104,
+       "completion_tokens": 331,
+       "finish_reason": "stop",
+       "post_first_rate": 230.33,
+       "tpot_s": 0.00434,
+       "cold_input_rate": 263.89,
+       "sha256": "39ceb9895ea8ed0d",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 0.3939,
+       "e2e_s": 2.3979,
+       "prompt_tokens": 105,
+       "completion_tokens": 465,
+       "finish_reason": "stop",
+       "post_first_rate": 231.54,
+       "tpot_s": 0.00432,
+       "cold_input_rate": 266.57,
+       "sha256": "26ab5cb910924dec",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 0.3975,
+       "e2e_s": 1.7782,
+       "prompt_tokens": 106,
+       "completion_tokens": 335,
+       "finish_reason": "stop",
+       "post_first_rate": 241.91,
+       "tpot_s": 0.00413,
+       "cold_input_rate": 266.67,
+       "sha256": "41d3bd610cf1f376",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p27000_summarize_g512": {
+     "cell": "p27000_summarize_g512",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 4.9553,
+      "e2e_s": 8.4404,
+      "post_first_rate": 148.22,
+      "cold_input_rate": 3826.41,
+      "tpot_s": 0.0067,
+      "prompt_tokens": 18961,
+      "completion_tokens": 512
+     },
+     "runs": [
+      {
+       "ttft_s": 4.9929,
+       "e2e_s": 8.4404,
+       "prompt_tokens": 18958,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 148.22,
+       "tpot_s": 0.00675,
+       "cold_input_rate": 3796.99,
+       "sha256": "33dbdec69c659f57",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 4.9553,
+       "e2e_s": 8.2089,
+       "prompt_tokens": 18961,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 157.06,
+       "tpot_s": 0.00637,
+       "cold_input_rate": 3826.41,
+       "sha256": "d07edb7373a2afe2",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 4.9418,
+       "e2e_s": 8.5862,
+       "prompt_tokens": 18961,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 140.22,
+       "tpot_s": 0.00713,
+       "cold_input_rate": 3836.86,
+       "sha256": "a64a746a249d5496",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p131071_summarize_g512": {
+     "cell": "p131071_summarize_g512",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 22.0644,
+      "e2e_s": 25.7853,
+      "post_first_rate": 137.75,
+      "cold_input_rate": 4151.3,
+      "tpot_s": 0.0073,
+      "prompt_tokens": 91596,
+      "completion_tokens": 512
+     },
+     "runs": [
+      {
+       "ttft_s": 22.0758,
+       "e2e_s": 25.7853,
+       "prompt_tokens": 91597,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 137.75,
+       "tpot_s": 0.00726,
+       "cold_input_rate": 4149.2,
+       "sha256": "8e0115aba47b4259",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 22.0644,
+       "e2e_s": 25.8012,
+       "prompt_tokens": 91596,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 136.75,
+       "tpot_s": 0.00731,
+       "cold_input_rate": 4151.3,
+       "sha256": "c51a44b6a51bca05",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 22.0406,
+       "e2e_s": 25.6195,
+       "prompt_tokens": 91594,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 142.78,
+       "tpot_s": 0.007,
+       "cold_input_rate": 4155.69,
+       "sha256": "bf85325ac5aac9ca",
+       "run": 3,
+       "short": false
+      }
+     ]
+    }
+   }
+  },
+  "sanity": {
+   "suite": "sanity",
+   "tier": "A",
+   "n": 3,
+   "cache_state": "cold per measured run (unique entropy prefix)",
+   "cells": {
+    "sanity": {
+     "items": [
+      {
+       "id": "I1",
+       "category": "instruction",
+       "passed": true
+      },
+      {
+       "id": "I2",
+       "category": "instruction",
+       "passed": true
+      },
+      {
+       "id": "I3",
+       "category": "instruction",
+       "passed": true
+      },
+      {
+       "id": "I4",
+       "category": "instruction",
+       "passed": true
+      },
+      {
+       "id": "R1",
+       "category": "retrieval",
+       "passed": true
+      },
+      {
+       "id": "R2",
+       "category": "retrieval",
+       "passed": true
+      },
+      {
+       "id": "R3",
+       "category": "retrieval",
+       "passed": true
+      },
+      {
+       "id": "R4",
+       "category": "retrieval",
+       "passed": true
+      },
+      {
+       "id": "T1",
+       "category": "tool_call",
+       "passed": true
+      },
+      {
+       "id": "T2",
+       "category": "tool_call",
+       "passed": true
+      },
+      {
+       "id": "T3",
+       "category": "tool_call",
+       "passed": true
+      },
+      {
+       "id": "T4",
+       "category": "tool_call",
+       "passed": true
+      }
+     ],
+     "passed": 12,
+     "total": 12,
+     "categories": {
+      "instruction": {
+       "passed": 4,
+       "total": 4
+      },
+      "retrieval": {
+       "passed": 4,
+       "total": 4
+      },
+      "tool_call": {
+       "passed": 4,
+       "total": 4
+      }
+     },
+     "note": "denominator is 12; skipped/failed count in denominator"
+    }
+   }
+  }
+ }
+}
