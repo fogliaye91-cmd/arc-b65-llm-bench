@@ -2,6 +2,8 @@
 
 双路 Intel Arc Pro B65 工作站上的本地 LLM 推理基准测试记录：测试规范、台账、冻结题库与可复现 harness。
 
+> 📊 **在线交互式看板（支持 1×B65 / 2×B65 筛选、多配色切换、版本趋势图）**：[https://fogliaye91-cmd.github.io/arc-b65-llm-bench/](https://fogliaye91-cmd.github.io/arc-b65-llm-bench/)
+
 - **测试规范（出数门槛）**：[`docs/TESTING-STANDARD.md`](docs/TESTING-STANDARD.md)
 - **避坑指南**：[`docs/LESSONS-LEARNED.md`](docs/LESSONS-LEARNED.md)
 - **台账（DNR / WIN / OPEN）**：[`LEDGER.md`](LEDGER.md)

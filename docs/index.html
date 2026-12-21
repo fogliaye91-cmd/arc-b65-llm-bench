@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>arc-b65-llm-bench · 交互式基准测试看板</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      /* Default: 04 极简冷峻聚焦 */
+      --bg-page: #F4F7FA;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #E8F0F6;
+      --primary: #D2E2EE;      /* 60% 主色 */
+      --secondary: #15294A;    /* 30% 辅色 */
+      --accent: #FF2414;       /* 10% 强调色 */
+      --text-main: #0F1E33;
+      --text-muted: #4B5D73;
+      --border: #CBD6E2;
+      --card-shadow: 0 2px 10px rgba(21, 41, 74, 0.06);
+      --dual-bar: #15294A;
+      --single-bar: #6E8EB0;
+      --accent-soft: rgba(255, 36, 20, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(180deg, var(--primary) 0%, var(--bg-page) 340px);
+      color: var(--text-main);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .title-group h1 {
+      margin: 0 0 6px;
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--secondary);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    /* Palette Switcher */
+    .palette-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 12px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .palette-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-right: 4px;
+    }
+
+    .palette-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1.5px solid transparent;
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .palette-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--secondary);
+    }
+
+    .palette-btn.active {
+      border-color: var(--secondary);
+      background: var(--bg-surface);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+    }
+
+    .swatches {
+      display: inline-flex;
+      border-radius: 3px;
+      overflow: hidden;
+      border: 1px solid rgba(0,0,0,0.15);
+    }
+
+    .swatches span {
+      display: block;
+      width: 7px;
+      height: 11px;
+    }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: var(--secondary);
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-value.accent {
+      color: var(--accent);
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Controls */
+    .controls-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--card-shadow);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border-radius: 10px;
+      padding: 3px;
+      border: 1px solid var(--border);
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 6px 13px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--secondary);
+      color: #FFFFFF;
+    }
+
+    select, input[type="search"] {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    select:focus, input[type="search"]:focus {
+      border-color: var(--secondary);
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-label input {
+      accent-color: var(--secondary);
+      width: 15px;
+      height: 15px;
+    }
+
+    /* Charts Layout */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 960px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: var(--card-shadow);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--secondary);
+    }
+
+    .panel-subtitle {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .chart-box {
+      position: relative;
+      height: 360px;
+      width: 100%;
+    }
+
+    /* Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      background: var(--bg-surface);
+    }
+
+    thead th {
+      background: var(--bg-subtle);
+      color: var(--secondary);
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    thead th:hover {
+      background: var(--primary);
+    }
+
+    thead th .sort-ind {
+      font-size: 0.7rem;
+      margin-left: 4px;
+      opacity: 0.6;
+    }
+
+    tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: rgba(128, 128, 128, 0.05);
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+      font-weight: 600;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-dual {
+      background: var(--secondary);
+      color: #FFFFFF;
+    }
+
+    .badge-single {
+      background: var(--primary);
+      color: var(--secondary);
+      border: 1px solid var(--secondary);
+    }
+
+    .badge-unmeasured {
+      background: #EEF2F6;
+      color: #52606D;
+    }
+
+    .badge-star {
+      color: var(--accent);
+      font-weight: 800;
+      margin-left: 3px;
+    }
+
+    .action-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--secondary);
+      background: var(--bg-surface);
+      color: var(--secondary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .action-btn:hover {
+      background: var(--secondary);
+      color: #FFFFFF;
+    }
+
+    /* Footer / Data Note */
+    .footer-note {
+      margin-top: 20px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    code {
+      background: var(--bg-subtle);
+      color: var(--secondary);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.82em;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <h1><span class="title-dot"></span>arc-b65-llm-bench</h1>
+        <p class="subtitle">2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板</p>
+      </div>
+
+      <div class="palette-bar" id="paletteBar" aria-label="配色方案切换">
+        <span class="palette-label">配色</span>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">当前筛选最高 Decode</div>
+        <div class="kpi-value accent" id="kpiMaxDecode">—</div>
+        <div class="kpi-sub" id="kpiMaxDecodeSub">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">当前筛选最高 Prefill</div>
+        <div class="kpi-value" id="kpiMaxPrefill">—</div>
+        <div class="kpi-sub" id="kpiMaxPrefillSub">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">最低短上下文 TTFT</div>
+        <div class="kpi-value" id="kpiMinTtft">—</div>
+        <div class="kpi-sub" id="kpiMinTtftSub">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">匹配记录数</div>
+        <div class="kpi-value" id="kpiCount">—</div>
+        <div class="kpi-sub" id="kpiCountSub">含 1×B65 与 2×B65 对比</div>
+      </div>
+    </section>
+
+    <section class="controls-card">
+      <div class="control-group">
+        <div class="segmented" id="gpuFilter">
+          <button class="seg-btn active" data-gpu="all">全部卡数</button>
+          <button class="seg-btn" data-gpu="1">1×B65 单卡</button>
+          <button class="seg-btn" data-gpu="2">2×B65 双卡</button>
+        </div>
+
+        <select id="modelFilter">
+          <option value="all">全部模型</option>
+        </select>
+
+        <select id="engineFilter">
+          <option value="all">全部引擎</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label class="toggle-label">
+          <input type="checkbox" id="latestOnly" />
+          仅看各模型+卡数最新最优
+        </label>
+        <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." />
+      </div>
+    </section>
+
+    <section class="charts-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">速度横评（单卡 vs 双卡）</h2>
+            <div class="panel-subtitle">深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本</div>
+          </div>
+          <div class="segmented" id="metricToggle">
+            <button class="seg-btn active" data-metric="decode">Decode (tok/s)</button>
+            <button class="seg-btn" data-metric="prefill">Prefill (tok/s)</button>
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="barChart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">版本演进趋势</h2>
+            <div class="panel-subtitle" id="trendSubtitle">按日期追踪同模型在引擎迭代中的 Decode 变化</div>
+          </div>
+          <select id="trendModelSelect"></select>
+        </div>
+        <div class="chart-box">
+          <canvas id="lineChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">明细表（点击表头排序）</h2>
+          <div class="panel-subtitle">精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求</div>
+        </div>
+        <button class="action-btn" id="exportJsonBtn">导出当前筛选 JSON</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="date">日期<span class="sort-ind">▼</span></th>
+              <th data-sort="model">模型<span class="sort-ind"></span></th>
+              <th data-sort="gpu_count">卡数<span class="sort-ind"></span></th>
+              <th data-sort="engine">引擎 / 版本<span class="sort-ind"></span></th>
+              <th data-sort="quant">量化<span class="sort-ind"></span></th>
+              <th data-sort="decode_tps" style="text-align:right">Decode<span class="sort-ind"></span></th>
+              <th data-sort="prefill_tps" style="text-align:right">Prefill<span class="sort-ind"></span></th>
+              <th data-sort="ttft_short_ms" style="text-align:right">短 TTFT<span class="sort-ind"></span></th>
+              <th data-sort="max_tested_ctx">实测上下文<span class="sort-ind"></span></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="footer-note">
+        <span>提示：以后补测单卡数据时，只需在源码底部的 <code>BENCH_DATA</code> 数组里追加一条记录即可。</span>
+        <span>口径说明：★ 为当轮实测 · ※ 为历史轮次原样填入 · 当前仓库全部记录为 Tier A。</span>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // 7 组 Vibe Coding 配色（严格按 palettes.md 60/30/10 比例，数据页适当降低背景饱和度保证可读性）
+    const PALETTES = [
+      {
+        id: "01",
+        name: "轻盈空灵",
+        primary: "#74C7F5",
+        secondary: "#1A45B8",
+        accent: "#FF6B9D",
+        bgPage: "#F3F9FD",
+        bgSurface: "#FFFFFF",
+        bgSubtle: "#E4F2FC",
+        textMain: "#102347",
+        textMuted: "#4A6185",
+        border: "#C3DDF0",
+        dualBar: "#1A45B8",
+        singleBar: "#74C7F5"
+      },
+      {
+        id: "02",
+        name: "深瞳精密",
+        primary: "#0F524C",
+        secondary: "#1E7E74",
+        accent: "#FF5A1F",
+        bgPage: "#0B2E2B",
+        bgSurface: "#103D39",
+        bgSubtle: "#164D48",
+        textMain: "#EAF6F4",
+        textMuted: "#A2C4C0",
+        border: "#22635D",
+        dualBar: "#2BB5A6",
+        singleBar: "#145A54"
+      },
+      {
+        id: "03",
+        name: "复古鲜活",
+        primary: "#3EA358",
+        secondary: "#1A47B8",
+        accent: "#E4FA32",
+        bgPage: "#F2F8F4",
+        bgSurface: "#FFFFFF",
+        bgSubtle: "#E0F0E5",
+        textMain: "#11243E",
+        textMuted: "#486357",
+        border: "#BCD9C5",
+        dualBar: "#1A47B8",
+        singleBar: "#3EA358"
+      },
+      {
+        id: "04",
+        name: "极简冷峻",
+        primary: "#D2E2EE",
+        secondary: "#15294A",
+        accent: "#FF2414",
+        bgPage: "#F4F7FA",
+        bgSurface: "#FFFFFF",
+        bgSubtle: "#E8F0F6",
+        textMain: "#0F1E33",
+        textMuted: "#4B5D73",
+        border: "#CBD6E2",
+        dualBar: "#15294A",
+        singleBar: "#6E8EB0"
+      },
+      {
+        id: "05",
+        name: "硬核潮流",
+        primary: "#CBF1E0",
+        secondary: "#0E3B32",
+        accent: "#7B3FF2",
+        bgPage: "#F2FBF7",
+        bgSurface: "#FFFFFF",
+        bgSubtle: "#DDF4EA",
+        textMain: "#0B2923",
+        textMuted: "#416860",
+        border: "#B7E0CE",
+        dualBar: "#0E3B32",
+        singleBar: "#4CA388"
+      },
+      {
+        id: "06",
+        name: "炽热冷曜",
+        primary: "#FF5200",
+        secondary: "#122347",
+        accent: "#00D4FF",
+        bgPage: "#F5F6FA",
+        bgSurface: "#FFFFFF",
+        bgSubtle: "#E6EAF2",
+        textMain: "#0D1A35",
+        textMuted: "#4C5A75",
+        border: "#CFD6E3",
+        dualBar: "#122347",
+        singleBar: "#FF7838"
+      },
+      {
+        id: "07",
+        name: "清新明快",
+        primary: "#C9E2F6",
+        secondary: "#038DEC",
+        accent: "#F5A623",
+        bgPage: "#F2F8FD",
+        bgSurface: "#FFFFFF",
+        bgSubtle: "#E0EFFB",
+        textMain: "#0B2540",
+        textMuted: "#4B6580",
+        border: "#C0D8EC",
+        dualBar: "#038DEC",
+        singleBar: "#80C0EE"
+      }
+    ];
+
+    // 基准测试数据（未来补单卡数据时，直接向此数组追加对象即可）
+    const BENCH_DATA = [
+      { date: "2026-12-20", model: "muse-glimmer-1.5-30b", tag: "★", quant: "INT4 QAT (W4A8, gs=256; KV int4/FP16)", gpu_count: 2, engine: "xe-serve", version: "v0.18.0 (TP2)", decode_tps: 95.23, prefill_tps: 2719, prefill_ctx: 13298, max_tested_ctx: "1M / 62K 实测", ttft_short_ms: 188, ttft_detail: "0.188s(172) / 4.89s(13K) / 29.49s(62K)", notes: "bench 测速" },
+      { date: "2026-12-20", model: "nemochonk-mistral", tag: "★", quant: "MXFP4 专家 + FP8 dense (KV FP8)", gpu_count: 2, engine: "xe-serve", version: "v0.18.0 (TP2)", decode_tps: 95.10, prefill_tps: 4079, prefill_ctx: 13617, max_tested_ctx: "262K / 65K 实测", ttft_short_ms: 140, ttft_detail: "0.140s(38) / 3.34s(14K) / 19.61s(65K)", notes: "bench 测速" },
+      { date: "2026-12-20", model: "muse-glimmer-1.5-30b", tag: "★", quant: "INT4 QAT (W4A8, gs=256; KV int4/FP16)", gpu_count: 2, engine: "xe-serve", version: "v0.17.0 (TP2)", decode_tps: 92.95, prefill_tps: 2746, prefill_ctx: 13300, max_tested_ctx: "1M / 62K 实测", ttft_short_ms: 176, ttft_detail: "0.176s(172) / 4.84s(13K) / 29.48s(62K)", notes: "bench 测速" },
+      { date: "2026-12-20", model: "nemochonk-mistral", tag: "★", quant: "MXFP4 专家 + FP8 dense (KV FP8)", gpu_count: 2, engine: "xe-serve", version: "v0.17.0 (TP2)", decode_tps: 105.90, prefill_tps: 4109, prefill_ctx: 13618, max_tested_ctx: "262K / 65K 实测", ttft_short_ms: 152, ttft_detail: "0.152s(41) / 3.31s(14K) / 19.36s(65K)", notes: "bench 测速" },
+      { date: "2026-12-20", model: "deepseek-v4.1-flash-1214", tag: "", quant: "EXL3 2.25bpw (Engram FP8)", gpu_count: 2, engine: "xe-serve", version: "v0.17.0 (PP2, host 80G)", decode_tps: 27.33, prefill_tps: 1498, prefill_ctx: 63480, max_tested_ctx: "131K / 63K 实测", ttft_short_ms: 1340, ttft_detail: "1.34s(61) / 11.42s(13K) / 42.38s(63K)", notes: "bench 测速" },
+      { date: "2026-12-19", model: "muse-glimmer-1.5-30b", tag: "★", quant: "INT4 QAT (W4A8, gs=256; KV int4/FP16)", gpu_count: 2, engine: "xe-serve", version: "v0.17.0-rc.1 (TP2)", decode_tps: 77.85, prefill_tps: 2699, prefill_ctx: 13298, max_tested_ctx: "1M / 62K 实测", ttft_short_ms: 189, ttft_detail: "0.189s(172) / 4.93s(13K) / 30.54s(62K)", notes: "bench 测速" },
+      { date: "2026-12-19", model: "muse-glimmer-1.5-30b", tag: "★", quant: "INT4 QAT (W4A8, gs=256; KV int4/FP16)", gpu_count: 1, engine: "xe-serve", version: "v0.17.0-rc.1", decode_tps: 67.09, prefill_tps: 1564, prefill_ctx: 13299, max_tested_ctx: "262K / 62K 实测", ttft_short_ms: 333, ttft_detail: "0.333s(173) / 8.50s(13K) / 58.41s(62K)", notes: "bench 测速" },
+      { date: "2026-12-19", model: "nemochonk-mistral", tag: "★", quant: "MXFP4 专家 + FP8 dense (KV FP8)", gpu_count: 2, engine: "xe-serve", version: "v0.16.1", decode_tps: 116.44, prefill_tps: 3828, prefill_ctx: 13616, max_tested_ctx: "262K / 65K 实测", ttft_short_ms: 153, ttft_detail: "0.153s(43) / 3.56s(14K) / 20.92s(65K)", notes: "bench 测速" },
+      { date: "2026-12-19", model: "nemochonk-mistral (agent)", tag: "", quant: "MXFP4 专家 + FP8 dense (KV FP8)", gpu_count: 2, engine: "xe-serve", version: "v0.16.1", decode_tps: 95.60, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "262K / 168K 实测", ttft_short_ms: 475, ttft_detail: "0.42–0.53s 中位 / 18.3s 最大 (前缀命中 98%)", notes: "模拟 agent 串行" },
+      { date: "2026-12-18", model: "deepseek-v4.1-flash-1214", tag: "", quant: "EXL3 2.25bpw (Engram FP8)", gpu_count: 2, engine: "xe-serve", version: "v0.16.1-opt", decode_tps: 24.97, prefill_tps: 1337, prefill_ctx: 89842, max_tested_ctx: "131K / 90K 实测", ttft_short_ms: 1890, ttft_detail: "1.89s(76) / 67.20s(90K)", notes: "bench 测速" },
+      { date: "2026-12-17", model: "deepseek-v4.1-flash-1214", tag: "★", quant: "EXL3 2.25bpw (Engram FP8)", gpu_count: 2, engine: "xe-serve", version: "v0.16.0", decode_tps: 33.94, prefill_tps: 1373, prefill_ctx: 89840, max_tested_ctx: "131K / 90K 实测", ttft_short_ms: 1160, ttft_detail: "1.16s(75) / 65.42s(90K)", notes: "bench 测速" },
+      { date: "2026-12-17", model: "qwen4-35b-a3b", tag: "★", quant: "W4A16 (专家 int4 + dense int8)", gpu_count: 1, engine: "xenithium-server", version: "v0.2.0", decode_tps: 369.30, prefill_tps: 4661, prefill_ctx: 91567, max_tested_ctx: "1M / 92K 实测", ttft_short_ms: 38, ttft_detail: "38ms(74) / 19.64s(92K)", notes: "bench 测速" },
+      { date: "2026-12-17", model: "qwen4-35b-a3b", tag: "★", quant: "W4A16", gpu_count: 1, engine: "intel-arc-inference-server", version: "v1.9.1", decode_tps: 307.10, prefill_tps: 4926, prefill_ctx: 91566, max_tested_ctx: "262K / 92K 实测", ttft_short_ms: 78, ttft_detail: "78ms(76) / 18.59s(92K)", notes: "bench 测速" },
+      { date: "2026-12-17", model: "qwen4-35b-a3b", tag: "★", quant: "W4A16", gpu_count: 2, engine: "intel-arc-inference-server", version: "v1.9.1", decode_tps: 401.80, prefill_tps: 8858, prefill_ctx: 91566, max_tested_ctx: "1M / 98K 实测", ttft_short_ms: 84, ttft_detail: "84ms(76) / 10.34s(92K)", notes: "bench 测速" },
+      { date: "2026-12-16", model: "qwen4-35b-a3b", tag: "", quant: "W4A16 (专家 int4 + dense int8)", gpu_count: 2, engine: "xenithium-server", version: "v0.2.0", decode_tps: 392.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "1M", ttft_short_ms: 32.3, ttft_detail: "32.3ms (服务端 decode 330)", notes: "bench 测速" },
+      { date: "2026-12-16", model: "qwen4-35b-a3b-exl3-4.17", tag: "", quant: "EXL3 4.17bpw", gpu_count: 2, engine: "xe-serve", version: "v0.15.0-opt", decode_tps: 264.50, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "未注明", ttft_short_ms: 39.0, ttft_detail: "39.0ms", notes: "bench 测速" },
+      { date: "2026-12-10", model: "qwen4-35b-uncensored", tag: "★", quant: "W4A16", gpu_count: 2, engine: "xenithium-server", version: "v0.1.0", decode_tps: 480.80, prefill_tps: 6823, prefill_ctx: 18930, max_tested_ctx: "1M / 92K 实测", ttft_short_ms: 31, ttft_detail: "31ms(51) / 14.21s(92K)", notes: "bench 测速" },
+      { date: "2026-12-10", model: "qwen4-35b-a3b", tag: "★", quant: "W4A16", gpu_count: 2, engine: "xenithium-server", version: "v0.1.0", decode_tps: 436.10, prefill_tps: 6819, prefill_ctx: 18928, max_tested_ctx: "1M / 92K 实测", ttft_short_ms: 32, ttft_detail: "32ms(51) / 14.21s(92K)", notes: "bench 测速" },
+      { date: "2026-12-10", model: "qwen38-flash-next", tag: "★", quant: "W4A16", gpu_count: 2, engine: "xenithium-server", version: "v0.1.0", decode_tps: 154.00, prefill_tps: 2933, prefill_ctx: 18959, max_tested_ctx: "262K / 92K 实测", ttft_short_ms: 133, ttft_detail: "133ms / 32.01s(92K)", notes: "bench 测速" },
+      { date: "2026-12-09", model: "qwen4-35b-a3b", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 2, engine: "xenithium-server", version: "B-Line 调优版", decode_tps: 404.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "1M", ttft_short_ms: 34.4, ttft_detail: "34.4ms", notes: "bench 测速" },
+      { date: "2026-12-09", model: "qwen4-35b-a3b", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 2, engine: "xenithium-server", version: "官方 v0.1.0", decode_tps: 269.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "262K", ttft_short_ms: 39.4, ttft_detail: "39.4ms", notes: "bench 测速" },
+      { date: "2026-12-09", model: "qwen4-35b-a3b", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 1, engine: "xenithium-server", version: "B-Line 调优版", decode_tps: 289.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "1M", ttft_short_ms: 42.2, ttft_detail: "42.2ms", notes: "bench 测速" },
+      { date: "2026-12-09", model: "qwen4-35b-a3b", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 1, engine: "xenithium-server", version: "官方 v0.1.0", decode_tps: 130.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "262K", ttft_short_ms: 40.9, ttft_detail: "40.9ms", notes: "bench 测速" },
+      { date: "2026-12-09", model: "qwen38-flash-next", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 2, engine: "xenithium-server", version: "B-Line 调优版", decode_tps: 150.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "未注明", ttft_short_ms: 114, ttft_detail: "114ms", notes: "bench 测速" },
+      { date: "2026-12-09", model: "qwen38-flash-next", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 2, engine: "xenithium-server", version: "官方 v0.1.0", decode_tps: 74.30, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "未注明", ttft_short_ms: 148, ttft_detail: "148ms", notes: "bench 测速" },
+      { date: "2026-12-07", model: "qwen4-35b-a3b", tag: "※", quant: "W4A16", gpu_count: 2, engine: "xenithium-server", version: "未捕获", decode_tps: 461.00, prefill_tps: 8040, prefill_ctx: 41441, max_tested_ctx: "1M / 198K 实测", ttft_short_ms: 30, ttft_detail: "30ms(51) / 26.5s(198K)", notes: "旧轮" },
+      { date: "2026-12-07", model: "qwen38-flash-next", tag: "※", quant: "W4A16", gpu_count: 2, engine: "xenithium-server", version: "未捕获", decode_tps: 167.40, prefill_tps: 3020, prefill_ctx: 18960, max_tested_ctx: "262K / 92K 实测", ttft_short_ms: 99, ttft_detail: "99ms / 31.47s(92K)", notes: "旧轮A" },
+      { date: "2026-12-07", model: "qwen38-flash-next", tag: "※", quant: "W4A16", gpu_count: 2, engine: "xenithium-server", version: "未捕获", decode_tps: 187.10, prefill_tps: 2988, prefill_ctx: 41470, max_tested_ctx: "262K / 198K 实测", ttft_short_ms: 102, ttft_detail: "102ms / 70.8s(198K)", notes: "旧轮B" },
+      { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 2, engine: "xenithium-server", version: "移植版", decode_tps: 363.00, prefill_tps: 8100, prefill_ctx: 32768, max_tested_ctx: "1M", ttft_short_ms: 39.5, ttft_detail: "32–47ms (16流总吞吐 931)", notes: "混合中位" },
+      { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 2, engine: "xenithium-server", version: "移植版 (drafter关)", decode_tps: 172.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "1M", ttft_short_ms: null, ttft_detail: "未注明", notes: "bench 测速" },
+      { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 1, engine: "xenithium-server", version: "移植版", decode_tps: 263.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "1M", ttft_short_ms: 46.5, ttft_detail: "38–55ms", notes: "bench 测速" },
+      { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "4-bit 专家 + int8 稠密", gpu_count: 1, engine: "xenithium-server", version: "移植版 (drafter关)", decode_tps: 130.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "1M", ttft_short_ms: null, ttft_detail: "未注明", notes: "bench 测速" },
+      { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "Q4_K_M + 专家 LRU", gpu_count: 1, engine: "inferzero", version: "—", decode_tps: 50.00, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "256K", ttft_short_ms: null, ttft_detail: "未注明", notes: "手测" },
+      { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "Q4_K_M", gpu_count: 1, engine: "llama.cpp", version: "Vulkan", decode_tps: 44.20, prefill_tps: 570, prefill_ctx: 32768, max_tested_ctx: "256K", ttft_short_ms: null, ttft_detail: "未注明", notes: "bench 测速" },
+      { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "Q4_K_M", gpu_count: 2, engine: "llama.cpp", version: "Vulkan", decode_tps: 38.40, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "256K", ttft_short_ms: null, ttft_detail: "未注明", notes: "bench 测速" },
+      { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "Q4_K_M", gpu_count: 2, engine: "llama.cpp", version: "SYCL", decode_tps: 7.45, prefill_tps: 708.9, prefill_ctx: 32768, max_tested_ctx: "256K", ttft_short_ms: null, ttft_detail: "未注明", notes: "7.3–7.6 tok/s" }
+    ];
+
+    let state = {
+      paletteId: localStorage.getItem("b65_palette") || "04",
+      gpu: "all",
+      model: "all",
+      engine: "all",
+      latestOnly: false,
+      search: "",
+      metric: "decode",
+      trendModel: "nemochonk-mistral",
+      sortKey: "date",
+      sortDir: "desc"
+    };
+
+    let barChart = null;
+    let lineChart = null;
+
+    function getActivePalette() {
+      return PALETTES.find(p => p.id === state.paletteId) || PALETTES[3];
+    }
+
+    function applyPalette(id) {
+      state.paletteId = id;
+      localStorage.setItem("b65_palette", id);
+      const p = getActivePalette();
+      const root = document.documentElement.style;
+      root.setProperty("--primary", p.primary);
+      root.setProperty("--secondary", p.secondary);
+      root.setProperty("--accent", p.accent);
+      root.setProperty("--bg-page", p.bgPage);
+      root.setProperty("--bg-surface", p.bgSurface);
+      root.setProperty("--bg-subtle", p.bgSubtle);
+      root.setProperty("--text-main", p.textMain);
+      root.setProperty("--text-muted", p.textMuted);
+      root.setProperty("--border", p.border);
+      root.setProperty("--dual-bar", p.dualBar);
+      root.setProperty("--single-bar", p.singleBar);
+      root.setProperty("--accent-soft", hexToRgba(p.accent, 0.16));
+
+      document.querySelectorAll(".palette-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.id === id);
+      });
+      renderCharts();
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace("#", "");
+      const r = parseInt(clean.substring(0, 2), 16);
+      const g = parseInt(clean.substring(2, 4), 16);
+      const b = parseInt(clean.substring(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function initPaletteBar() {
+      const bar = document.getElementById("paletteBar");
+      PALETTES.forEach(p => {
+        const btn = document.createElement("button");
+        btn.className = "palette-btn";
+        btn.dataset.id = p.id;
+        btn.title = `${p.id} ${p.name} (60% ${p.primary} / 30% ${p.secondary} / 10% ${p.accent})`;
+        btn.innerHTML = `<span class="swatches"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>${p.id} ${p.name}`;
+        btn.addEventListener("click", () => applyPalette(p.id));
+        bar.appendChild(btn);
+      });
+    }
+
+    function initFilters() {
+      const models = [...new Set(BENCH_DATA.map(d => d.model))].sort();
+      const engines = [...new Set(BENCH_DATA.map(d => d.engine))].sort();
+
+      const modelSelect = document.getElementById("modelFilter");
+      const trendSelect = document.getElementById("trendModelSelect");
+      models.forEach(m => {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = m;
+        modelSelect.appendChild(opt);
+
+        const count = BENCH_DATA.filter(d => d.model === m).length;
+        if (count >= 2) {
+          const topt = document.createElement("option");
+          topt.value = m;
+          topt.textContent = m;
+          if (m === state.trendModel) topt.selected = true;
+          trendSelect.appendChild(topt);
+        }
+      });
+
+      const engineSelect = document.getElementById("engineFilter");
+      engines.forEach(e => {
+        const opt = document.createElement("option");
+        opt.value = e;
+        opt.textContent = e;
+        engineSelect.appendChild(opt);
+      });
+
+      document.querySelectorAll("#gpuFilter .seg-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#gpuFilter .seg-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.gpu = btn.dataset.gpu;
+          updateAll();
+        });
+      });
+
+      document.querySelectorAll("#metricToggle .seg-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#metricToggle .seg-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.metric = btn.dataset.metric;
+          renderCharts();
+        });
+      });
+
+      modelSelect.addEventListener("change", e => { state.model = e.target.value; updateAll(); });
+      engineSelect.addEventListener("change", e => { state.engine = e.target.value; updateAll(); });
+      trendSelect.addEventListener("change", e => { state.trendModel = e.target.value; renderLineChart(); });
+      document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll(); });
+      document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); updateAll(); });
+
+      document.querySelectorAll("thead th[data-sort]").forEach(th => {
+        th.addEventListener("click", () => {
+          const key = th.dataset.sort;
+          if (state.sortKey === key) {
+            state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+          } else {
+            state.sortKey = key;
+            state.sortDir = (key === "date" || key === "decode_tps" || key === "prefill_tps") ? "desc" : "asc";
+          }
+          renderTable();
+        });
+      });
+
+      document.getElementById("exportJsonBtn").addEventListener("click", () => {
+        const rows = getFilteredData();
+        const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "arc-b65-bench-filtered.json";
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+
+    function getFilteredData() {
+      let rows = BENCH_DATA.filter(d => {
+        if (state.gpu !== "all" && String(d.gpu_count) !== state.gpu) return false;
+        if (state.model !== "all" && d.model !== state.model) return false;
+        if (state.engine !== "all" && d.engine !== state.engine) return false;
+        if (state.search) {
+          const hay = `${d.date} ${d.model} ${d.engine} ${d.version} ${d.quant} ${d.notes}`.toLowerCase();
+          if (!hay.includes(state.search)) return false;
+        }
+        return true;
+      });
+
+      if (state.latestOnly) {
+        const bestMap = new Map();
+        rows.forEach(r => {
+          const key = `${r.model}|${r.gpu_count}|${r.engine}`;
+          const prev = bestMap.get(key);
+          if (!prev || r.decode_tps > prev.decode_tps) {
+            bestMap.set(key, r);
+          }
+        });
+        rows = Array.from(bestMap.values());
+      }
+      return rows;
+    }
+
+    function updateKPIs(rows) {
+      document.getElementById("kpiCount").textContent = rows.length;
+      const dualCount = rows.filter(r => r.gpu_count === 2).length;
+      const singleCount = rows.filter(r => r.gpu_count === 1).length;
+      document.getElementById("kpiCountSub").textContent = `2×B65: ${dualCount} 条 · 1×B65: ${singleCount} 条`;
+
+      if (!rows.length) {
+        ["kpiMaxDecode", "kpiMaxPrefill", "kpiMinTtft"].forEach(id => document.getElementById(id).textContent = "—");
+        ["kpiMaxDecodeSub", "kpiMaxPrefillSub", "kpiMinTtftSub"].forEach(id => document.getElementById(id).textContent = "无匹配数据");
+        return;
+      }
+
+      const topDec = [...rows].sort((a, b) => b.decode_tps - a.decode_tps)[0];
+      document.getElementById("kpiMaxDecode").textContent = `${topDec.decode_tps.toFixed(1)} tok/s`;
+      document.getElementById("kpiMaxDecodeSub").textContent = `${topDec.model} · ${topDec.gpu_count}×B65 · ${topDec.engine}`;
+
+      const preRows = rows.filter(r => r.prefill_tps !== null);
+      if (preRows.length) {
+        const topPre = preRows.sort((a, b) => b.prefill_tps - a.prefill_tps)[0];
+        document.getElementById("kpiMaxPrefill").textContent = `${Math.round(topPre.prefill_tps).toLocaleString()} tok/s`;
+        document.getElementById("kpiMaxPrefillSub").textContent = `${topPre.model} · ${topPre.gpu_count}×B65 @ ${topPre.prefill_ctx || ""}`;
+      } else {
+        document.getElementById("kpiMaxPrefill").textContent = "—";
+        document.getElementById("kpiMaxPrefillSub").textContent = "无 prefill 记录";
+      }
+
+      const ttftRows = rows.filter(r => r.ttft_short_ms !== null);
+      if (ttftRows.length) {
+        const minTtft = ttftRows.sort((a, b) => a.ttft_short_ms - b.ttft_short_ms)[0];
+        document.getElementById("kpiMinTtft").textContent = `${minTtft.ttft_short_ms} ms`;
+        document.getElementById("kpiMinTtftSub").textContent = `${minTtft.model} · ${minTtft.gpu_count}×B65 · ${minTtft.engine}`;
+      } else {
+        document.getElementById("kpiMinTtft").textContent = "—";
+        document.getElementById("kpiMinTtftSub").textContent = "无 TTFT 记录";
+      }
+    }
+
+    function renderBarChart() {
+      const p = getActivePalette();
+      const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
+      let rows = getFilteredData().filter(r => r[metricKey] !== null);
+      rows.sort((a, b) => b[metricKey] - a[metricKey]);
+      const topRows = rows.slice(0, 14);
+
+      const labels = topRows.map(r => `${r.model} (${r.gpu_count}×B65 · ${r.engine.replace("intel-arc-inference-server", "intel-arc").replace("xenithium-server", "xenithium")})`);
+      const values = topRows.map(r => r[metricKey]);
+      const colors = topRows.map(r => r.gpu_count === 2 ? p.dualBar : p.singleBar);
+
+      if (barChart) barChart.destroy();
+      const ctx = document.getElementById("barChart").getContext("2d");
+      barChart = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: state.metric === "decode" ? "Decode (tok/s)" : "Prefill (tok/s)",
+            data: values,
+            backgroundColor: colors,
+            borderRadius: 5,
+            maxBarThickness: 22
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                afterLabel: (context) => {
+                  const r = topRows[context.dataIndex];
+                  return [
+                    `日期: ${r.date} | 引擎: ${r.engine} ${r.version}`,
+                    `量化: ${r.quant}`,
+                    `上下文: ${r.max_tested_ctx}`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: hexToRgba(p.textMuted, 0.14) },
+              ticks: { color: p.textMuted }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: p.textMain, font: { size: 11, weight: "600" } }
+            }
+          }
+        }
+      });
+    }
+
+    function renderLineChart() {
+      const p = getActivePalette();
+      const targetModel = state.trendModel;
+      let rows = BENCH_DATA
+        .filter(d => d.model === targetModel)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const labels = rows.map(r => `${r.date.slice(5)} ${r.gpu_count}× ${r.version}`);
+      const dualData = rows.map(r => r.gpu_count === 2 ? r.decode_tps : null);
+      const singleData = rows.map(r => r.gpu_count === 1 ? r.decode_tps : null);
+
+      document.getElementById("trendSubtitle").textContent = `${targetModel} · 共 ${rows.length} 次记录（Decode tok/s）`;
+
+      if (lineChart) lineChart.destroy();
+      const ctx = document.getElementById("lineChart").getContext("2d");
+      lineChart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "2×B65 双卡",
+              data: dualData,
+              borderColor: p.dualBar,
+              backgroundColor: p.dualBar,
+              borderWidth: 2.5,
+              tension: 0.25,
+              spanGaps: true,
+              pointRadius: 5,
+              pointHoverRadius: 7
+            },
+            {
+              label: "1×B65 单卡",
+              data: singleData,
+              borderColor: p.accent,
+              backgroundColor: p.accent,
+              borderWidth: 2.5,
+              borderDash: [5, 4],
+              tension: 0.25,
+              spanGaps: true,
+              pointRadius: 5,
+              pointHoverRadius: 7
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: p.textMain, boxWidth: 12, font: { size: 11, weight: "600" } }
+            },
+            tooltip: {
+              callbacks: {
+                afterLabel: (context) => {
+                  const r = rows[context.dataIndex];
+                  return `引擎: ${r.engine} ${r.version} | Prefill: ${r.prefill_tps ? r.prefill_tps + " tok/s" : "未测"}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: p.textMuted, maxRotation: 35, font: { size: 10 } }
+            },
+            y: {
+              grid: { color: hexToRgba(p.textMuted, 0.14) },
+              ticks: { color: p.textMuted }
+            }
+          }
+        }
+      });
+    }
+
+    function renderCharts() {
+      renderBarChart();
+      renderLineChart();
+    }
+
+    function renderTable() {
+      const rows = getFilteredData();
+      const key = state.sortKey;
+      const dir = state.sortDir === "asc" ? 1 : -1;
+
+      rows.sort((a, b) => {
+        let va = a[key];
+        let vb = b[key];
+        if (va === null || va === undefined) return 1;
+        if (vb === null || vb === undefined) return -1;
+        if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+        return String(va).localeCompare(String(vb)) * dir;
+      });
+
+      document.querySelectorAll("thead th[data-sort] .sort-ind").forEach(el => el.textContent = "");
+      const activeTh = document.querySelector(`thead th[data-sort="${key}"] .sort-ind`);
+      if (activeTh) activeTh.textContent = state.sortDir === "asc" ? "▲" : "▼";
+
+      const tbody = document.getElementById("tableBody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:24px;">没有匹配的测试记录</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        const gpuBadge = r.gpu_count === 2
+          ? `<span class="badge badge-dual">2×B65</span>`
+          : `<span class="badge badge-single">1×B65</span>`;
+        const prefillStr = r.prefill_tps !== null ? `${Math.round(r.prefill_tps).toLocaleString()} <small style="color:var(--text-muted);font-weight:400">@${r.prefill_ctx}</small>` : `<span style="color:var(--text-muted)">—</span>`;
+        const ttftStr = r.ttft_short_ms !== null ? `${r.ttft_short_ms} ms` : `<span style="color:var(--text-muted)">—</span>`;
+        const tagHtml = r.tag ? `<span class="badge-star" title="${r.tag === '★' ? '该轮实测' : '历史轮次'}">${r.tag}</span>` : "";
+
+        return `
+          <tr>
+            <td style="white-space:nowrap">${r.date}</td>
+            <td><strong>${r.model}</strong>${tagHtml}</td>
+            <td>${gpuBadge}</td>
+            <td>${r.engine} <span style="color:var(--text-muted)">${r.version}</span></td>
+            <td style="max-width:210px;font-size:0.79rem;color:var(--text-muted)">${r.quant}</td>
+            <td class="num">${r.decode_tps.toFixed(2)}</td>
+            <td class="num" style="white-space:nowrap">${prefillStr}</td>
+            <td class="num" title="${r.ttft_detail}">${ttftStr}</td>
+            <td style="white-space:nowrap;font-size:0.79rem;color:var(--text-muted)">${r.max_tested_ctx}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function updateAll() {
+      const rows = getFilteredData();
+      updateKPIs(rows);
+      renderCharts();
+      renderTable();
+    }
+
+    initPaletteBar();
+    initFilters();
+    applyPalette(state.paletteId);
+    updateAll();
+  </script>
+</body>
+</html>
