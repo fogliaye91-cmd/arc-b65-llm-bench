@@ -2,9 +2,11 @@
 
 口径：2×B65 · xe-serve v0.18.0（TP2） · 冷前缀 · n=3 中位（预热丢弃）· post-first（tokSOut）· tier A
 
-| 日期 | 模型名称 | 量化情况 | 卡数 | 使用引擎 | decode 速度 | prefill 速度 | 上下文长度 | 首字时间 TTFT | 并发数量 | 测速方式 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-20 | Muse-Glimmer-1.5-30B | INT4 QAT (W4A8, gs=256)（KV int4 (SWA FP16)） | 2×B65 | xe-serve v0.18.0（TP2） | 95.23 tok/s | 2719.0 tok/s @ 13298 tok | 1M max / 62448 实测 | 0.188 s / 4.89 s（13298 tok） | C1（单请求） | bench 测速 |
+> 除非特别注明，均为 C1 单请求、`bench` 测速。
+
+| 模型 | 量化 | 卡数 | 引擎 / 版本 | Decode | Prefill | TTFT (短/中/长) | 上下文 (Max/实测) | Parity |
+|---|---|---|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B | INT4 QAT (W4A8, gs=256) | 2×B65 | xe-serve v0.18.0（TP2） | 95.23 | 2.7k @13K | 188ms / 4.89s@13K / 29.5s@62K | 1M / 62K | `unmeasured` |
 
 ## 逐格明细
 

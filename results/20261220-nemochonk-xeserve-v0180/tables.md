@@ -2,9 +2,11 @@
 
 口径：2×B65 · xe-serve v0.18.0（TP2） · 冷前缀 · n=3 中位（预热丢弃）· post-first（tokSOut）· tier A
 
-| 日期 | 模型名称 | 量化情况 | 卡数 | 使用引擎 | decode 速度 | prefill 速度 | 上下文长度 | 首字时间 TTFT | 并发数量 | 测速方式 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-20 | NemoChonk-Nano-95B-A7B | MXFP4 experts + FP8 dense（KV FP8） | 2×B65 | xe-serve v0.18.0（TP2） | 90.38 tok/s | 4079.0 tok/s @ 13617 tok | 256K max / 64505 实测 | 0.18 s / 3.338 s（13617 tok） | C1（单请求） | bench 测速 |
+> 除非特别注明，均为 C1 单请求、`bench` 测速。
+
+| 模型 | 量化 | 卡数 | 引擎 / 版本 | Decode | Prefill | TTFT (短/中/长) | 上下文 (Max/实测) | Parity |
+|---|---|---|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B | MXFP4 experts + FP8 dense | 2×B65 | xe-serve v0.18.0（TP2） | 95.1 | 4.1k @14K | 180ms / 3.34s@14K / 19.6s@65K | 256K / 65K | `unmeasured` |
 
 ## 逐格明细
 

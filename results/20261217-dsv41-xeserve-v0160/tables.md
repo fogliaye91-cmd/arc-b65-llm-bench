@@ -2,9 +2,11 @@
 
 口径：2×B65 · xe-serve 0.16.0 · 冷前缀 · n=3 中位（预热丢弃）· post-first（tokSOut）· tier A
 
-| 日期 | 模型名称 | 量化情况 | 卡数 | 使用引擎 | decode 速度 | prefill 速度 | 上下文长度 | 首字时间 TTFT | 并发数量 | 测速方式 |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-17 | DeepSeek-V4.1-Flash 1214 | EXL3 2.25bpw（KV server default (bf16)） | 2×B65 | xe-serve 0.16.0 | 33.94 tok/s | 1208.97 tok/s @ 18539 tok | 128K max / 89840 实测 | 1.1579 s / 15.3329 s（18539 tok） | C1（单请求） | bench 测速 |
+> 除非特别注明，均为 C1 单请求、`bench` 测速。
+
+| 模型 | 量化 | 卡数 | 引擎 / 版本 | Decode | Prefill | TTFT (短/中/长) | 上下文 (Max/实测) | Parity |
+|---|---|---|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash 1214 | EXL3 2.25bpw | 2×B65 | xe-serve 0.16.0 | 33.94 | 1.2k @19K | 1.16s / 15.3s@19K / 65.4s@90K | 128K / 90K | `unmeasured` |
 
 ## 逐格明细
 

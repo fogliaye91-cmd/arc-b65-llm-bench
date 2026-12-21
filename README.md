@@ -28,7 +28,27 @@
 - 并发：除注明外均为 C1（单请求）
 - 所有数字均为 **Tier A（自用参考）**；`parity=unmeasured` 的条目**仅作速度观察**，不是该模型的「答案速度」（标准 §5.3）
 
-## 横向对比表（截至 2026-12-20）
+## 横向对比表（精选最优 · 截至 2026-12-20）
+
+> 统一说明：除非特别注明，均为 **C1 单请求**、客户端单调钟 `bench` 测速（Tier A 自用参考）。`parity=unmeasured` 仅作速度观察。TTFT 三格为「短 prompt / 中长上下文 / 长上下文」，`@` 后是 prompt token 数。
+
+| 模型 | 量化 | 卡数 | 引擎 / 版本 | Decode | Prefill | TTFT (短/中/长) | 上下文 (Max/实测) | Parity |
+|---|---|---|---|---:|---:|---|---|---|
+| **qwen4-35b-uncensored** | W4A16 | 2×B65 | xenithium `v0.1.0` | **480.8** | 6.8k `@19K` | 31ms / — / 14.2s`@92K` | 1M / 92K | `unmeasured` |
+| **qwen4-35b-a3b** | W4A16 | 2×B65 | intel-arc-infer `v1.9.1` | **401.8** | 8.9k `@92K` | 84ms / — / 10.3s`@92K` | 1M / 98K | `unmeasured` |
+| **qwen4-35b-a3b** | W4A16 | 1×B65 | xenithium `v0.2.0` | **369.3** | 4.7k `@92K` | 38ms / — / 19.6s`@92K` | 1M / 92K | `unmeasured` |
+| **qwen38-flash-next** | W4A16 | 2×B65 | xenithium `v0.1.0` | **154.0** | 2.9k `@19K` | 133ms / — / 32.0s`@92K` | 262K / 92K | `unmeasured` |
+| **nemochonk-mistral** | MXFP4+FP8 | 2×B65 | xe-serve `v0.18.0` | **95.1** | 4.1k `@14K` | 140ms / 3.34s`@14K` / 19.6s`@65K` | 262K / 65K | `unmeasured` |
+| **muse-glimmer-1.5-30b** | INT4 QAT | 2×B65 | xe-serve `v0.18.0` | **95.2** | 2.7k `@13K` | 188ms / 4.89s`@13K` / 29.5s`@62K` | 1M / 62K | `unmeasured` |
+| **deepseek-v4.1-flash-1214** | EXL3 2.25bpw | 2×B65 | xe-serve `v0.17.0` (PP2) | **27.3** | 1.5k `@63K` | 1.34s / 11.4s`@13K` / 42.4s`@63K` | 131K / 63K | `unmeasured` |
+
+**Notable Trends：**
+- `nemochonk-mistral` 在 `xe-serve` 系列上 decode 连续回退、prefill 小幅提升：`v0.16.1` 116.4 → `v0.17.0` 105.9 → `v0.18.0` 95.1 tok/s（prefill 3.8k → 4.1k → 4.1k `@13-14K`）；同期 spec 接受率 57.7% → 47.6% → 39.1%，属采样波动范围，未定位到引擎回归。
+- `deepseek-v4.1-flash-1214`：`v0.16.0` 33.9（reasoning 短格）→ `v0.16.1-opt` 25.0 → `v0.17.0` 27.3 tok/s（`--moe-host-gb 80`，比 32G 的 21.2 高约 29%）。注意 `v0.17.0` 的 prefill 测点为 63.5K、`v0.16.0` 为 89.8K，两者只能作量级参考。
+- `muse-glimmer-1.5-30b` 单卡→双卡收益有限：`v0.17.0-rc.1` 单卡 67.1 → 双卡 77.9 tok/s（+16%，prefill 1.6k→2.7k 提升更大），`v0.18.0` 双卡 95.2；说明该模型 decode 受 drafter 接受率（12–20%）制约而非带宽。
+
+<details>
+<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-20，共 36 行）</b></summary>
 
 | 日期 | 模型名称 | 量化情况 | 卡数 | 使用引擎 | decode 速度 | prefill 速度 | 上下文长度 | 首字时间 TTFT | 并发数量 | 测速方式 |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -69,11 +89,13 @@
 | 2026-12-05 | qwen4-35b-a3b（llama.cpp Vulkan） | Q4_K_M | 2×B65 | llama.cpp Vulkan | 38.4 tok/s | 未注明 | 256K max | 未注明 | C1（单请求） | bench 测速 |
 | 2026-12-05 | qwen4-35b-a3b（llama.cpp SYCL） | Q4_K_M | 2×B65 | llama.cpp SYCL | 7.3–7.6 tok/s | 708.9 tok/s @ 32K | 256K max | 未注明 | C1（单请求） | bench 测速 |
 
-图例：★ = 该轮实测 · ※ = 历史轮次原样填入。
-已排除：3 行外部引擎/他机参考数据（非本机 2×B65 测量）。
+图例：★ = 该轮实测 · ※ = 历史轮次原样填入。已排除 3 行外部引擎/他机参考数据（非本机 2×B65 测量）。
+各轮口径差异与配置 A/B 见 [`docs/ROUND-NOTES.md`](docs/ROUND-NOTES.md)，台账见 [`LEDGER.md`](LEDGER.md)。
 
+</details>
 
 > 台账（WIN/DNR/OPEN）见 [`LEDGER.md`](LEDGER.md) · 分轮备注见 [`docs/ROUND-NOTES.md`](docs/ROUND-NOTES.md)
+
 
 ## 已知限制
 
@@ -81,7 +103,7 @@
 2. 跨轮次口径不完全一致：2026-12-10 起为 tierA 4 格同口径；12-16、12-07、12-05 为各自套件（表中已标注），跨轮次只能比量级。
 3. 并发维度基本空白：几乎全部为 C1，仅 12-05 一行记录过 16 流总吞吐 931 tok/s。
 4. 质量评测、视觉输入、Tier B/C 完整矩阵（n=5、18 格）尚未跑过。
-5. `fixtures/corpus` 为冻结的模板生成技术文本（4 个文件，各约 276 KB，去重后约一半行唯一），用于长 prompt 填充；它不是外部真实语料，这一点与标准 §3.3「多样化自然文本」有差距，已在台账中如实记录。
+5. `fixtures/corpus` 为冻结的模板生成技术文本（4 个文件，各约 276 KB，去重后约一半行唯一），用于长 prompt 填充；它不是外部真实语料，与标准 §3.3「多样化自然文本」有差距，**升级 Tier B 的待办**：替换为真实外部开源文本切片（Wikipedia / 开源代码仓库），避免 speculative decoding（DFlash2 / DSpark）接受率虚高。
 6. 2026-12-17 之后的多轮结果已按台账格式补入 `LEDGER.md` 的 WIN-006~019（按日期升序）；其中仅 3 个 run 的 raw 数据随仓库发布，其余标注 `archived (not in repo)`。
 
 ## License

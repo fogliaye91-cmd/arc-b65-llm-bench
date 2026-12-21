@@ -4,10 +4,18 @@
 Usage
   python3 harness/compile_report.py --run results/20261217-example --out results/20261217-example/tables.md
   python3 harness/compile_report.py --run results/20261217-example --md-row
+  python3 harness/compile_report.py --run results/20261217-example --md-row --format full
 
-Output is the fixed 11-column report table (TESTING-STANDARD §4):
-  date | model | quant | gpus | engine | decode | prefill | context | ttft | concurrency | method
-Numbers come only from results.json / identity.json - never typed by hand.
+Two table formats:
+  compact (default, README front page, 9 columns):
+    model | quant | gpus | engine/version | decode | prefill | ttft(short/mid/long) |
+    context(max/observed) | parity
+    Concurrency and method are stated once above the table (all C1 / bench) instead of
+    being repeated on every row; parity comes from parity-summary.json.
+  full (11 columns, TESTING-STANDARD §4):
+    date | model | quant | gpus | engine | decode | prefill | context | ttft | concurrency | method
+
+Numbers come only from results.json / identity.json / parity-summary.json - never typed by hand.
 """
 import argparse
 import json
@@ -16,6 +24,9 @@ from pathlib import Path
 
 COLS = ["日期", "模型名称", "量化情况", "卡数", "使用引擎", "decode 速度", "prefill 速度",
         "上下文长度", "首字时间 TTFT", "并发数量", "测速方式"]
+
+COMPACT_COLS = ["模型", "量化", "卡数", "引擎 / 版本", "Decode", "Prefill",
+                "TTFT (短/中/长)", "上下文 (Max/实测)", "Parity"]
 
 
 def load_json(p):
@@ -74,10 +85,35 @@ def fmt_ctx(n):
     return str(n)
 
 
+def fmt_k(n):
+    """6823 -> 6.8k ; 1498 -> 1.5k"""
+    if not n:
+        return "—"
+    return f"{n / 1000:.1f}k"
+
+
+def fmt_tok_k(n):
+    """91566 -> 92K ; 13298 -> 13K"""
+    if not n:
+        return "—"
+    return f"{round(n / 1000)}K"
+
+
+def fmt_secs(s):
+    if s is None:
+        return "—"
+    if s < 1:
+        return f"{s * 1000:.0f}ms"
+    if s < 10:
+        return f"{s:.2f}s"
+    return f"{s:.1f}s"
+
+
 def summarize(run_dir):
     run_dir = Path(run_dir)
     ident = load_json(run_dir / "identity.json")
     res = load_json(run_dir / "results.json")
+    ps = load_json(run_dir / "parity-summary.json")
     cells = speed_cells(res)
     hw = ident.get("hardware", {})
     eng = ident.get("engine", {})
@@ -90,7 +126,11 @@ def summarize(run_dir):
         c = cells.get(cell) or {}
         return (c.get("median") or {}).get(key)
 
-    decode = med("p0_reasoning_g1024", "post_first_rate") or med("p0_code_g1024", "post_first_rate")
+    decode = None
+    for _c in ("p0_reasoning_g1024", "p0_code_g1024", "decode_card_code", "decode_short"):
+        decode = med(_c, "post_first_rate")
+        if decode is not None:
+            break
     if decode is None:
         decode = next((med(c, "post_first_rate") for c in cells
                        if med(c, "post_first_rate") is not None), None)
@@ -134,22 +174,58 @@ def summarize(run_dir):
         "并发数量": "C1（单请求）",
         "测速方式": "bench 测速",
     }
-    return row, cells, ident, res
+
+    # ---- compact row (README front page) ----
+    # TTFT slots: short prompt, then long-context points ordered by prompt size
+    ttfts = [(med(c, "prompt_tokens"), med(c, "ttft_s")) for c in cells
+             if med(c, "ttft_s") is not None and med(c, "cold_input_rate") is not None
+             and (med(c, "prompt_tokens") or 0) >= 2000]
+    ttfts.sort()
+    ttft_slots = [fmt_secs(ttft_short), "—", "—"]
+    if len(ttfts) == 1:
+        ttft_slots[2] = f"{fmt_secs(ttfts[0][1])}@{fmt_tok_k(ttfts[0][0])}"
+    elif len(ttfts) >= 2:
+        ttft_slots[1] = f"{fmt_secs(ttfts[0][1])}@{fmt_tok_k(ttfts[0][0])}"
+        ttft_slots[2] = f"{fmt_secs(ttfts[-1][1])}@{fmt_tok_k(ttfts[-1][0])}"
+    sp = ps.get("spec_parity") or {}
+    parity = sp.get("status", "unmeasured")
+    if sp.get("identity"):
+        parity = f"{parity} {sp['identity']}"
+    quant_short = qd.get("weights", "未注明")
+    compact = {
+        "模型": row["模型名称"],
+        "量化": quant_short,
+        "卡数": row["卡数"],
+        "引擎 / 版本": row["使用引擎"],
+        "Decode": f"{decode}" if decode is not None else "未测",
+        "Prefill": (f"{fmt_k(prefill)} @{fmt_tok_k(prefill_pt)}"
+                    if prefill is not None else "未测"),
+        "TTFT (短/中/长)": " / ".join(ttft_slots),
+        "上下文 (Max/实测)": (f"{fmt_ctx(ctx)} / {fmt_tok_k(observed)}"
+                              if ctx and observed else fmt_ctx(ctx)),
+        "Parity": f"`{parity}`",
+    }
+    return row, compact, cells, ident, res
 
 
 def md_row(row):
     return "| " + " | ".join(str(row[c]) for c in COLS) + " |"
 
 
+def md_compact_row(row):
+    return "| " + " | ".join(str(row[c]) for c in COMPACT_COLS) + " |"
+
+
 def render(run_dir):
-    row, cells, ident, res = summarize(run_dir)
+    row, compact, cells, ident, res = summarize(run_dir)
     lines = [f"# {row['模型名称']} 测速表 — {row['日期']}", ""]
     pr = ident.get("protocol", {})
     lines.append(f"口径：{row['卡数']} · {row['使用引擎']} · 冷前缀 · "
                  f"n={pr.get('n', '未注明')} 中位（预热丢弃）· post-first（tokSOut）· "
                  f"tier {pr.get('tier', '未注明')}")
-    lines += ["", "| " + " | ".join(COLS) + " |",
-              "|" + "---|" * len(COLS), md_row(row), "",
+    lines += ["", "> 除非特别注明，均为 C1 单请求、`bench` 测速。", "",
+              "| " + " | ".join(COMPACT_COLS) + " |",
+              "|" + "---|" * len(COMPACT_COLS), md_compact_row(compact), "",
               "## 逐格明细", "",
               "| 格 | prompt tok | completion tok | TTFT s | cold_input tok/s | "
               "post_first tok/s | TPOT ms | e2e s | n_valid/n |",
@@ -164,7 +240,7 @@ def render(run_dir):
             round(tpot * 1000, 2) if tpot else "未测", v(m.get("e2e_s")),
             v(c.get("n_valid")), v(c.get("n"))))
     lines += ["", "> 数字来源：results.json（唯一数字源）；未测字段写「未测/未注明」。", ""]
-    return "\n".join(lines), row
+    return "\n".join(lines), row, compact
 
 
 def main():
@@ -172,10 +248,11 @@ def main():
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", default="")
     ap.add_argument("--md-row", action="store_true")
+    ap.add_argument("--format", choices=["compact", "full"], default="compact")
     a = ap.parse_args()
-    text, row = render(a.run)
+    text, row, compact = render(a.run)
     if a.md_row:
-        print(md_row(row))
+        print(md_row(row) if a.format == "full" else md_compact_row(compact))
     elif a.out:
         Path(a.out).write_text(text)
         print("wrote", a.out)
