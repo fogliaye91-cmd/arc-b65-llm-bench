@@ -1,0 +1,107 @@
+{
+ "schema": 1,
+ "name": "parity-prompts",
+ "note": "First 20 fixed items guarantee cross-run comparability. Runs request >=20; arms must use the same N.",
+ "items": [
+  {
+   "id": 0,
+   "prompt": "Calculate 47 * 53 - 19. Output only the number.",
+   "sha256": "eb0a29f3ecb9eae88d5f7cae32789416358beab3495f0e03ee0edad1779bf9e8"
+  },
+  {
+   "id": 1,
+   "prompt": "Write a Python function def add(a, b) that returns a + b. Output only the function.",
+   "sha256": "c17c38c43e6f21244428a4bd924e3623bf1f6a3bab15545d95e4213e569ccae8"
+  },
+  {
+   "id": 2,
+   "prompt": "Return exactly this JSON object with no prose: key status set to 'ok', key device set to 'gpu'.",
+   "sha256": "28dea9e2e9596768e71c448bd18ad56d3928c6f23846865893daff43ad2364fb"
+  },
+  {
+   "id": 3,
+   "prompt": "Name the largest planet in the solar system. One word only.",
+   "sha256": "659375e8c1558e5128481bfd437824a587332d92bc2fc1539788dff14efae07d"
+  },
+  {
+   "id": 4,
+   "prompt": "What is 15 percent of 240? Output only the number.",
+   "sha256": "60191399d5b71f10c42268330f706460f00e5af981380ed8f9d31d39a1272338"
+  },
+  {
+   "id": 5,
+   "prompt": "Translate 'good morning' into French. Output only the translation.",
+   "sha256": "1781fd8c0a57987645ff46f6a01cf5db8d01e63f5b7dea722ab85055a5a7c9ec"
+  },
+  {
+   "id": 6,
+   "prompt": "Sort ascending and output only the sorted list: 9, 2, 77, 14, 3.",
+   "sha256": "801a737aa2b320d3a6381fee164beba8061c6b76090417f3a76a4e281d5e404d"
+  },
+  {
+   "id": 7,
+   "prompt": "Complete: The boiling point of water at sea level is ___ degrees Celsius. Output only the number.",
+   "sha256": "b34cd72633a9304df758b2ba6b26c29e78e4fa6654d0e2da9694c56f7898ba78"
+  },
+  {
+   "id": 8,
+   "prompt": "Write a SQL query selecting name from users where age > 18. Output only the query.",
+   "sha256": "3492d2368a6563df55023fbb2c2479e33c94c0e86ddd5343116854ffdc341c97"
+  },
+  {
+   "id": 9,
+   "prompt": "What is the next prime after 29? Output only the number.",
+   "sha256": "8ca222d6047f6f5e1214a82695c21052f60f43f03ec6aca4c80a24a43e530fa2"
+  },
+  {
+   "id": 10,
+   "prompt": "Binary of decimal 45? Output only the binary string.",
+   "sha256": "3ee2b38a01c22d3000eebc7a4c4f91aff2364f4025af10000c5169052b6709ce"
+  },
+  {
+   "id": 11,
+   "prompt": "Convert 100 kilometers to miles, one decimal. Output only the number.",
+   "sha256": "8bc477e8bedd892827a757d9343d3c4244b01f75d0fdbc25777e2183111c8cbb"
+  },
+  {
+   "id": 12,
+   "prompt": "Who wrote '1984'? Output only the author name.",
+   "sha256": "7623bd9685816e259f6a158065a7486c520f8ce68cc3245094b2a266965801c0"
+  },
+  {
+   "id": 13,
+   "prompt": "What does `len({1, 2, 2, 3})` print in Python? Output only the number.",
+   "sha256": "603b22c468110af63fe2a530bfe56e708a39379cdd332a5eb48ed6a99015733c"
+  },
+  {
+   "id": 14,
+   "prompt": "Give the chemical symbol for gold. Output only the symbol.",
+   "sha256": "df9723af47eb227b579a6aca205e2868edc7c76d04d055c86d65c49b2db6aeeb"
+  },
+  {
+   "id": 15,
+   "prompt": "If today is Monday, what day is it after 100 days? Output only the day name.",
+   "sha256": "cbc1510073620a7aef34a336b6f1fe3b08487377c07028503122911bc2d0aff1"
+  },
+  {
+   "id": 16,
+   "prompt": "Reverse the word 'inference'. Output only the result.",
+   "sha256": "7b99e84f2301e9974ba959fa610818e95073dd78f111db518d87624e2c48390e"
+  },
+  {
+   "id": 17,
+   "prompt": "Sum of first 10 positive integers? Output only the number.",
+   "sha256": "a629b06be02cfe0e11d14c5ad3cd19345a6f4422ce3c7127e26cb58d2459e2ee"
+  },
+  {
+   "id": 18,
+   "prompt": "What HTTP status code means 'Not Found'? Output only the number.",
+   "sha256": "e0bdf6b4eabc05425519d8442026922ff09ad6ce3b1724acfca6f7f6cd129ca4"
+  },
+  {
+   "id": 19,
+   "prompt": "Square root of 144? Output only the number.",
+   "sha256": "83ecbde27f8516ed1e0dc7453c5d937b521063f6532270e2f085e08d6a620f85"
+  }
+ ]
+}

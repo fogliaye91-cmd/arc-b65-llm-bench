@@ -1,0 +1,44 @@
+{
+ "run_id": "2026-12-17-dsv41-1214-exl3-2.25bpw-xeserve-v0160",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 2,
+  "vram_each_gb": 32,
+  "vram_each_gib_usable": 30.3,
+  "host_ram_gib": 123.5,
+  "cpu": "AMD EPYC 7302 16-Core",
+  "topology": "PP2 (2 stages, P2P hand-off)"
+ },
+ "engine": {
+  "name": "xe-serve",
+  "version_or_commit": "0.16.0"
+ },
+ "model": {
+  "family": "DeepSeek-V4.1-Flash 1214",
+  "quant_repo": "omitted (local weights directory)",
+  "arch": "DeepseekV41ForCausalLM",
+  "quant": "EXL3 2.25 bpw (mul1), head 6-bit, Engram FP8"
+ },
+ "quant_disclosure": {
+  "weights": "EXL3 2.25bpw",
+  "activations": "server default",
+  "kv": "server default (bf16)"
+ },
+ "runtime": {
+  "context_tokens": 131072,
+  "moe_host_gb": 80,
+  "devices": "0,1",
+  "dspark": 5,
+  "vram_reserve_mb": 512,
+  "yoco_prefill_keep": "auto",
+  "sampling": "server default (greedy; reasoning_effort default=high)",
+  "drafter": "DSpark K=5 (spec_parity unmeasured)"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier": "A",
+  "cells": "p0_code_g1024,p0_reasoning_g1024,p27000_summarize_g512,p131071_summarize_g512",
+  "n": 3,
+  "date_utc": "2026-12-17"
+ }
+}

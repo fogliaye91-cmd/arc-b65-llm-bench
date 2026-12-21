@@ -1,0 +1,7 @@
+{
+ "spec_parity": {
+  "status": "unmeasured",
+  "check": "drafter-on vs DRAFTER=0, greedy temp=0",
+  "note": "Tier A run; parity arm not executed, speed is a speed observation only"
+ }
+}

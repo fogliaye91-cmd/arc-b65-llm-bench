@@ -1,0 +1,36 @@
+{
+ "run_id": "20261220-muse15-xeserve-v0180",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 2,
+  "vram_each_gb": 32,
+  "topology": "TP2",
+  "host": "workstation",
+  "source_note": "2x Intel Arc Pro B65 32.5GB, EPYC 7302, 123 GiB"
+ },
+ "engine": {
+  "name": "xe-serve",
+  "version_or_commit": "xe-serve v0.18.0（TP2）"
+ },
+ "model": {
+  "family": "Muse-Glimmer-1.5-30B",
+  "quant_repo": "omitted (local weights directory)"
+ },
+ "quant_disclosure": {
+  "weights": "INT4 QAT (W4A8, gs=256)",
+  "kv": "int4 (SWA FP16)"
+ },
+ "runtime": {
+  "context_tokens": 1048576,
+  "sampling": "server default (reasoning_effort default xhigh, drafter=dflash2 K=15)"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier": "A",
+  "cells": "legacy xe-serve bench cells (decode_short / prefill_19k / prefill_90k)",
+  "n": 3,
+  "date_utc": "2026-12-20",
+  "note": "legacy bench: decode_short uses server default sampling, 320 tok post-first; prefill cells 13k/62k",
+  "date_note": "raw json header date field reads 2026-12-19 (reused across reruns); run executed 2026-12-20 per project log"
+ }
+}

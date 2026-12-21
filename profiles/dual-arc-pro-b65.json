@@ -1,0 +1,31 @@
+{
+ "name": "dual-arc-pro-b65",
+ "description": "Fixed workstation profile for the benchmark numbers published in this repository. Values are read from vendor specifications / config files, not inferred from speed.",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 2,
+  "vram_each_gb": 32.5,
+  "vram_each_gib_usable": 30.3,
+  "bandwidth_gbs": 608,
+  "bandwidth_source": "Intel ARK (do not confuse with B60 = 456 GB/s)",
+  "pcie": "5.0 x16 (negotiated; lspci LnkCap reading is suspect, see LEDGER OPEN-001)",
+  "host_cpu": "AMD EPYC 7302 16-Core",
+  "host_ram_gib": 123.5,
+  "topology_default": "TP2"
+ },
+ "runtime_defaults": {
+  "context_tokens": 1048576,
+  "kv_pool_tokens": 3392320,
+  "slots": 16,
+  "concurrency_reported": "C1 (single request)",
+  "sampling_speed": "model-card / server default",
+  "sampling_parity_quality": "greedy temp=0"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier_default": "A",
+  "n_default": 3,
+  "warmup_discarded": 1,
+  "headline_metric": "post_first_rate (tokSOut), completion_tokens >= 128"
+ }
+}

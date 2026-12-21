@@ -1,0 +1,36 @@
+{
+ "run_id": "20261220-nemochonk-xeserve-v0180",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 2,
+  "vram_each_gb": 32,
+  "topology": "TP2",
+  "host": "workstation",
+  "source_note": "2x Intel Arc Pro B65 32.5GB, EPYC 7302, 123 GiB"
+ },
+ "engine": {
+  "name": "xe-serve",
+  "version_or_commit": "xe-serve v0.18.0（TP2）"
+ },
+ "model": {
+  "family": "NemoChonk-Nano-95B-A7B",
+  "quant_repo": "omitted (local weights directory)"
+ },
+ "quant_disclosure": {
+  "weights": "MXFP4 experts + FP8 dense",
+  "kv": "FP8"
+ },
+ "runtime": {
+  "context_tokens": 262144,
+  "sampling": "server default (min_p=0.005, drafter=mtp K=3)"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier": "A",
+  "cells": "legacy xe-serve bench cells (decode_short / prefill_19k / prefill_90k)",
+  "n": 3,
+  "date_utc": "2026-12-20",
+  "note": "legacy bench: decode_card_code uses model-card sampling (T=1.0/P=1.0/min_p=0.005); decode_short uses server default",
+  "date_note": "raw json header date field reads 2026-12-19 (reused across reruns); run executed 2026-12-20 per project log"
+ }
+}
