@@ -72,27 +72,8 @@
 图例：★ = 该轮实测 · ※ = 历史轮次原样填入。
 已排除：3 行外部引擎/他机参考数据（非本机 2×B65 测量）。
 
-### 台账摘录（WIN-001~005 精选，Tier A；WIN-001~019 全量见 `LEDGER.md`）
 
-| ID | 引擎 / 版本 | 模型 & 量化 | 拓扑 | Code | Reason | 长上下文 Decode | Prefill | Sanity / Quality | Parity |
-|---|---|---|---|---|---:|---:|---|---|---|---:|
-| **WIN-001** | xenithium | Qwen4-35B-A3B `W4A16` + DFlash2 | 2×B65 TP2 | 281 | 466 | 256 `@41K` / 225 `@198K` | 7.5–8.0k | — | lossless (20/20) |
-| **WIN-002** | xenithium | FlashNext 125B MoE `W4A16` + DFlash2 | 2×B65 TP2 | 136 | 187 | 106 `@41K` / 89 `@198K` | 2.8–3.0k | — | lossless (20/20) |
-| **WIN-003** | xe-serve `0.15-rc4` | Qwen4-35B-A3B `EXL3 4.17` + DFlash2 (k=7) | 2×B65 TP2 | 211.5 | 299.5 | 182.8 `@92K` | 9.6k `@19K` | 12/12 · 9/10 (语义 10/10) | unmeasured |
-| **WIN-004** | xe-serve `0.15-rc4` | Qwen4-35B-A3B `EXL3 4.17` + DFlash2 (k=7) | 1×B65 TP1 | 159.5 | 271.7 | 153.2 `@92K` | 6.0k `@19K` / 5.1k `@92K` | 12/12 · 9/10 (语义 10/10) | unmeasured |
-| **WIN-005** | xe-serve `0.15.0` | DeepSeek-V4.1-Flash `EXL3 2.25bpw` + DSpark(5) | 2×B65 PP2* | 23.8 | 27.5 | 22.4 `@19K` / 20.1 `@90K` | 0.54k `@19K` / 0.80k `@90K` | 11/12 · 9/10 (语义 9/10) | unmeasured |
-
-*\*WIN-005 含 FP8 Engram、`--moe-host-gb 88`，max_seq 131K；Sanity 失败项为 R4 `JSONDecodeError`。*
-
-### 分轮备注（脱敏）
-
-- **2026-12-20 xe-serve v0.18.0（2×B65，n=3）**：Muse Glimmer 95.23 tok/s（v0.17.0 为 92.95，+2.5%；接受率 19.02% vs 15.09%，target_layer_ids 修复生效）；NemoChonk code 格 95.1（v0.17.0 为 105.9，接受率 39.09% vs 47.56%，属采样波动范围），普通短 prompt 格 90.38（v0.17.0 为 83.91，+7.7%）；prefill 4079@13617 / 3289@64505。
-- **2026-12-20 xe-serve v0.17.0（2×B65，n=3）**：Muse 92.95 tok/s（rc.1 同配置 77.85，+19.4%；接受率 15.09%）；NemoChonk code 格 105.9（接受率 47.56%）、普通短 prompt 格 83.91；DeepSeek-V4.1-Flash 27.33 tok/s（greedy，DSpark=5，接受率 61.97%），prefill 1173@13402 / 1498@63480。
-- **2026-12-19 agent 任务测速（NemoChonk，xe-serve v0.16.1，2×B65）**：模拟 agent 环境，两个真实前端编码任务。任务 1：38 轮 / 68 次工具调用（失败 7）/ 平均 prompt 141,443 tok / 输出中位 1,011 tok/步 / decode 中位 88.7 tok/s；任务 2：58 轮 / 68 次工具调用（失败 10）/ 平均 prompt 119,968 tok / decode 中位 102.5 tok/s；两任务前缀缓存命中 97.7% / 98.3%。
-- **2026-12-19 DFlash-2 配置 A/B（Muse，2×B65 TP2，kv int4，1M ctx，n=3）**：house 口径 adaptive K=15 77.85 tok/s / 接受率 12.8% · 固定 K=15 94.80 / 15.6% · `--dflash-k 11` 78.14 / 15.1%；上游口径（coding 512 tok，T=1.0/P=.95/top_k=64）adaptive K=15 87.15 / 14.0% · 固定 K=15 84.69 / 13.3%——关自适应无普适收益，保持 adaptive K=15。
-- **2026-12-19 接受率复核**：`spec_accept_rate = accepted / drafted`（K=15 每步最多 15 个草稿 token），12–17% ≈ 每步接受 2.1 个草稿 token，非「投机失败率高」；同一配置下随机 seed 可让接受率在 18–35% 间波动，不能以接受率否定 decode 实测。
-- **2026-12-17 同口径逐格（双卡）**：intel-arc-inference-server v1.9.1 vs xenithium v0.1.0：code 262.5 vs 254.6（+3.1%）· reasoning 401.8 vs 436.1（-7.9%）· 27k 摘要 250.9 vs 274.1（-8.5%）· 91k 摘要 213.9 vs 247.7（-13.6%）；冷输入 8719 vs 6819 / 8858 vs 6444。
-- **2026-12-16 xenithium v0.2.0 基线**：客户端 392 tok/s（服务端 330），TTFT 32.3 ms，1M ctx，int8-v4 KV，步长 10.6 ms，接受 3.34 tok/step，278W / 1.16 tok/J；此轮口径为 concurrency=1 / natural length / 32 reqs / thinking off，与 12-10 起的 tierA 口径不同，只能看量级。
+> 台账（WIN/DNR/OPEN）见 [`LEDGER.md`](LEDGER.md) · 分轮备注见 [`docs/ROUND-NOTES.md`](docs/ROUND-NOTES.md)
 
 ## 已知限制
 
