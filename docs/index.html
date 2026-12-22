@@ -589,6 +589,34 @@
     }
     .prompt-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     [hidden] { display: none !important; }
+
+    /* Per-model bar charts */
+    .model-charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+      gap: 14px;
+    }
+    .model-chart-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      padding: 12px 14px 14px;
+      min-width: 0;
+    }
+    .model-chart-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .model-chart-head strong { color: var(--secondary); font-size: 0.92rem; }
+    .model-chart-head span { font-size: 0.74rem; color: var(--text-muted); }
+    .model-chart-box { position: relative; width: 100%; }
+    @media (max-width: 560px) {
+      .model-charts { grid-template-columns: 1fr; }
+    }
     @media (max-width: 820px) {
       .prompt-layout { grid-template-columns: 1fr; }
       .prompt-list { max-height: 300px; border-right: none; border-bottom: 1px solid var(--border); }
@@ -664,20 +692,18 @@
     </section>
 
     <section class="charts-grid">
-      <div class="panel">
+      <div class="panel" style="grid-column:1/-1">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">速度横评（单卡 vs 双卡）</h2>
-            <div class="panel-subtitle">深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本</div>
+            <h2 class="panel-title">速度横评（按模型独立分图）</h2>
+            <div class="panel-subtitle">每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本</div>
           </div>
           <div class="segmented" id="metricToggle">
             <button class="seg-btn active" data-metric="decode">Decode (tok/s)</button>
             <button class="seg-btn" data-metric="prefill">Prefill (tok/s)</button>
           </div>
         </div>
-        <div class="chart-box">
-          <canvas id="barChart"></canvas>
-        </div>
+        <div class="model-charts" id="modelCharts"></div>
       </div>
 
       <div class="panel">
@@ -947,7 +973,7 @@
       sortDir: "desc"
     };
 
-    let barChart = null;
+    let barCharts = [];
     let lineChart = null;
 
     function getActivePalette() {
@@ -1144,58 +1170,78 @@
     function renderBarChart() {
       const p = getActivePalette();
       const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
-      let rows = getFilteredData().filter(r => r[metricKey] !== null);
-      rows.sort((a, b) => b[metricKey] - a[metricKey]);
-      const topRows = rows.slice(0, 14);
+      const metricLabel = state.metric === "decode" ? "Decode (tok/s)" : "Prefill (tok/s)";
+      const rows = getFilteredData().filter(r => r[metricKey] !== null);
+      const container = document.getElementById("modelCharts");
 
-      const labels = topRows.map(r => `${r.model} (${r.gpu_count}×B65 · ${r.engine.replace("intel-arc-inference-server", "intel-arc").replace("xenithium-server", "xenithium")})`);
-      const values = topRows.map(r => r[metricKey]);
-      const colors = topRows.map(r => r.gpu_count === 2 ? p.dualBar : p.singleBar);
+      barCharts.forEach(c => c.destroy());
+      barCharts = [];
+      container.innerHTML = "";
 
-      if (barChart) barChart.destroy();
-      const ctx = document.getElementById("barChart").getContext("2d");
-      barChart = new Chart(ctx, {
-        type: "bar",
-        data: {
-          labels,
-          datasets: [{
-            label: state.metric === "decode" ? "Decode (tok/s)" : "Prefill (tok/s)",
-            data: values,
-            backgroundColor: colors,
-            borderRadius: 5,
-            maxBarThickness: 22
-          }]
-        },
-        options: {
-          indexAxis: "y",
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false },
-            tooltip: {
-              callbacks: {
-                afterLabel: (context) => {
-                  const r = topRows[context.dataIndex];
-                  return [
-                    `日期: ${r.date} | 引擎: ${r.engine} ${r.version}`,
-                    `量化: ${r.quant}`,
-                    `上下文: ${r.max_tested_ctx}`
-                  ];
+      const groups = new Map();
+      rows.forEach(r => {
+        if (!groups.has(r.model)) groups.set(r.model, []);
+        groups.get(r.model).push(r);
+      });
+      const models = [...groups.keys()].sort();
+      if (!models.length) {
+        container.innerHTML = `<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--text-muted)">当前筛选没有匹配的柱状图数据</div>`;
+        return;
+      }
+
+      models.forEach(model => {
+        const items = groups.get(model).sort((a, b) => b[metricKey] - a[metricKey]);
+        const max = Math.max(...items.map(r => r[metricKey]));
+        const min = Math.min(...items.map(r => r[metricKey]));
+        const card = document.createElement("div");
+        card.className = "model-chart-card";
+        const head = document.createElement("div");
+        head.className = "model-chart-head";
+        head.innerHTML = `<strong>${model}</strong><span>${items.length} 条 · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
+        const box = document.createElement("div");
+        box.className = "model-chart-box";
+        box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
+        card.append(head, box);
+        container.appendChild(card);
+
+        const shortEngine = e => e.replace("intel-arc-inference-server", "intel-arc").replace("xenithium-server", "xenithium");
+        const labels = items.map(r => `${r.date.slice(5)} · ${r.gpu_count}× · ${shortEngine(r.engine)} · ${r.version.split("(")[0].trim()}`);
+        const values = items.map(r => r[metricKey]);
+        const colors = items.map(r => r.gpu_count === 2 ? p.dualBar : p.singleBar);
+        const canvas = document.createElement("canvas");
+        box.appendChild(canvas);
+
+        barCharts.push(new Chart(canvas, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [{ label: metricLabel, data: values, backgroundColor: colors, borderRadius: 4, maxBarThickness: 18 }]
+          },
+          options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  afterLabel: (context) => {
+                    const r = items[context.dataIndex];
+                    return [
+                      `日期: ${r.date} | 引擎: ${r.engine} ${r.version}`,
+                      `量化: ${r.quant}`,
+                      `上下文: ${r.max_tested_ctx}`
+                    ];
+                  }
                 }
               }
-            }
-          },
-          scales: {
-            x: {
-              grid: { color: hexToRgba(p.textMuted, 0.14) },
-              ticks: { color: p.textMuted }
             },
-            y: {
-              grid: { display: false },
-              ticks: { color: p.textMain, font: { size: 11, weight: "600" } }
+            scales: {
+              x: { grid: { color: hexToRgba(p.textMuted, 0.14) }, ticks: { color: p.textMuted } },
+              y: { grid: { display: false }, ticks: { color: p.textMain, font: { size: 10, weight: "600" }, autoSkip: false } }
             }
           }
-        }
+        }));
       });
     }
 
