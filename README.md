@@ -10,6 +10,7 @@
 - **硬件身份模板**：[`profiles/dual-arc-pro-b65.json`](profiles/dual-arc-pro-b65.json)
 - **冻结题库**：[`fixtures/`](fixtures/)（sanity-12、parity-20、语料，附 `SHA256SUMS`）
 - **harness**：[`harness/run_bench.py`](harness/run_bench.py)、[`harness/compile_report.py`](harness/compile_report.py)
+- **微缩场景题库（101 条分级提示词）**：[`prompts/diorama-100.json`](prompts/diorama-100.json)（在线看板切到「微缩场景题库」页）
 - **原始结果**：[`results/`](results/)（按 run_id 分目录）
 
 ## 硬件
@@ -154,3 +155,11 @@ cd fixtures && sha256sum -c SHA256SUMS
 ```
 
 harness 只依赖 Python 3 标准库；不内置任何端点、密钥或本机路径。`--tier B` 跑 18 格完整矩阵，耗时较长。
+
+## 微缩场景题库
+
+`prompts/diorama-100.json` 收录 101 条微缩场景提示词（00 号 + 01–100），用于给任意模型做同题横向出图/建模测试。在线看板顶部切到「微缩场景题库」页即可按难度筛选、搜索、点标题复制；页面配色与基准看板共用同一套 7 色方案（切换器仅显示色块）。
+
+- 分级规则（按内容长度与段落数）：**简单** ≤350 字且 ≤5 段；**困难** ≥1200 字或 ≥20 段；其余为**普通**。分布：简单 40 / 普通 37 / 困难 24。
+- 原始来源中的模型品牌字段与品牌字样已全部剔除，仅保留出处与作者信息；`00` 号「鹈鹕骑单车」为本题库原创题。
+- 题库页面数据由 `docs/prompts.js`（`PROMPT_DATA`）内嵌提供，与 `prompts/diorama-100.json` 内容一致，便于 GitHub Pages 静态部署。

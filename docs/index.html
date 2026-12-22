@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>arc-b65-llm-bench · 交互式基准测试看板</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="prompts.js"></script>
   <style>
     :root {
       /* Default: 04 极简冷峻聚焦 */
@@ -81,58 +82,46 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       background: var(--bg-surface);
       border: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 6px 8px;
       border-radius: 12px;
       box-shadow: var(--card-shadow);
-    }
-
-    .palette-label {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--text-muted);
-      margin-right: 4px;
     }
 
     .palette-btn {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 5px 9px;
+      padding: 2px;
       border-radius: 8px;
-      border: 1.5px solid transparent;
-      background: var(--bg-subtle);
-      color: var(--text-main);
-      font-size: 0.76rem;
-      font-weight: 600;
+      border: 2px solid transparent;
+      background: transparent;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: transform 0.15s ease, border-color 0.15s ease;
     }
 
     .palette-btn:hover {
       transform: translateY(-1px);
-      border-color: var(--secondary);
+      border-color: var(--text-muted);
     }
 
     .palette-btn.active {
       border-color: var(--secondary);
-      background: var(--bg-surface);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.1);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.12);
     }
 
     .swatches {
       display: inline-flex;
-      border-radius: 3px;
+      border-radius: 5px;
       overflow: hidden;
       border: 1px solid rgba(0,0,0,0.15);
     }
 
     .swatches span {
       display: block;
-      width: 7px;
-      height: 11px;
+      width: 16px;
+      height: 16px;
     }
 
     /* KPI Strip */
@@ -427,6 +416,185 @@
       border-radius: 4px;
       font-size: 0.82em;
     }
+
+    /* Page Tabs */
+    .page-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .page-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 10px 18px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      border-bottom: 2.5px solid transparent;
+      margin-bottom: -1px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .page-tab:hover { color: var(--text-main); }
+    .page-tab.active { color: var(--secondary); border-bottom-color: var(--secondary); }
+
+    /* Prompt Library */
+    .prompt-rule {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+    }
+    .prompt-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .prompt-toolbar input {
+      flex: 1;
+      min-width: 220px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      font-size: 0.86rem;
+      font-family: inherit;
+    }
+    .prompt-toolbar input:focus { outline: 2px solid var(--secondary); outline-offset: 1px; }
+    .prompt-layout {
+      display: grid;
+      grid-template-columns: minmax(260px, 340px) 1fr;
+      gap: 0;
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-surface);
+    }
+    .prompt-list {
+      max-height: 620px;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+      background: var(--bg-subtle);
+    }
+    .prompt-item {
+      width: 100%;
+      text-align: left;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-main);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.84rem;
+      transition: background 0.12s;
+    }
+    .prompt-item:hover { background: var(--bg-surface); }
+    .prompt-item.active { background: var(--bg-surface); box-shadow: inset 3px 0 0 var(--accent); }
+    .prompt-item .no {
+      color: var(--accent);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      flex: none;
+      min-width: 24px;
+    }
+    .prompt-item .t {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+    .prompt-item .sz { font-size: 0.72rem; color: var(--text-muted); flex: none; }
+    .prompt-diff {
+      flex: none;
+      font-size: 0.7rem;
+      font-weight: 700;
+      border-radius: 5px;
+      padding: 1px 6px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+    .prompt-diff.d-普通 { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .prompt-diff.d-困难 { background: var(--secondary); color: var(--bg-surface); border-color: transparent; }
+    .prompt-detail { padding: 20px 24px 28px; max-height: 620px; overflow-y: auto; min-width: 0; }
+    .prompt-detail h3 { margin: 0 0 10px; font-size: 1.35rem; color: var(--secondary); overflow-wrap: anywhere; }
+    .prompt-meta { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+    .prompt-meta span {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+    }
+    .prompt-meta b { color: var(--text-main); }
+    .prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .prompt-actions button {
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .prompt-actions button.primary {
+      background: var(--secondary);
+      color: var(--bg-surface);
+      border-color: var(--secondary);
+    }
+    .prompt-actions button:hover { filter: brightness(1.08); }
+    .prompt-body {
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      line-height: 1.8;
+      font-size: 0.88rem;
+      font-family: inherit;
+      margin: 0;
+    }
+    .prompt-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(8px);
+      background: var(--secondary);
+      color: var(--bg-surface);
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 50;
+    }
+    .prompt-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    [hidden] { display: none !important; }
+    @media (max-width: 820px) {
+      .prompt-layout { grid-template-columns: 1fr; }
+      .prompt-list { max-height: 300px; border-right: none; border-bottom: 1px solid var(--border); }
+      .prompt-detail { max-height: none; padding: 16px; }
+      .prompt-rule { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -437,11 +605,15 @@
         <p class="subtitle">2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板</p>
       </div>
 
-      <div class="palette-bar" id="paletteBar" aria-label="配色方案切换">
-        <span class="palette-label">配色</span>
-      </div>
+      <div class="palette-bar" id="paletteBar" aria-label="配色方案切换"></div>
     </header>
 
+    <nav class="page-tabs" aria-label="页面切换">
+      <button class="page-tab active" data-page="bench">基准看板</button>
+      <button class="page-tab" data-page="prompts">微缩场景题库</button>
+    </nav>
+
+    <div id="page-bench">
     <section class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">当前筛选最高 Decode</div>
@@ -555,7 +727,49 @@
         <span>口径说明：★ 为当轮实测 · ※ 为历史轮次原样填入 · 当前仓库全部记录为 Tier A。</span>
       </div>
     </section>
+    </div>
+
+    <div id="page-prompts" hidden>
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">微缩场景题库</h2>
+            <div class="panel-subtitle">101 条分级提示词 · 点标题即复制 · 按正文长度与段落数划分难度</div>
+          </div>
+          <span class="prompt-rule" id="promptRule"></span>
+        </div>
+        <div class="prompt-toolbar">
+          <div class="segmented" id="diffFilter">
+            <button class="seg-btn active" data-diff="all">全部</button>
+            <button class="seg-btn" data-diff="简单">简单</button>
+            <button class="seg-btn" data-diff="普通">普通</button>
+            <button class="seg-btn" data-diff="困难">困难</button>
+          </div>
+          <input type="search" id="promptSearch" placeholder="搜索标题 / 编号 / 正文 / 来源…" aria-label="搜索提示词" />
+        </div>
+      </section>
+
+      <section class="panel" style="margin-top:18px">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">提示词明细</h2>
+            <div class="panel-subtitle" id="promptCountSub">—</div>
+          </div>
+          <button class="action-btn" id="exportPromptsBtn">导出当前筛选 JSON</button>
+        </div>
+        <div class="prompt-layout">
+          <aside class="prompt-list" id="promptList" aria-label="提示词列表"></aside>
+          <article class="prompt-detail" id="promptDetail"></article>
+        </div>
+      </section>
+      <div class="footer-note">
+        <span>提示：点左侧标题即复制；键盘 <code>↑</code>/<code>↓</code> 切换，<code>C</code> 复制当前。</span>
+        <span>数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段</span>
+      </div>
+    </div>
   </div>
+
+  <div class="prompt-toast" id="promptToast" role="status" aria-live="polite"></div>
 
   <script>
     // 7 组 Vibe Coding 配色（严格按 palettes.md 60/30/10 比例，数据页适当降低背景饱和度保证可读性）
@@ -779,7 +993,7 @@
         btn.className = "palette-btn";
         btn.dataset.id = p.id;
         btn.title = `${p.id} ${p.name} (60% ${p.primary} / 30% ${p.secondary} / 10% ${p.accent})`;
-        btn.innerHTML = `<span class="swatches"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>${p.id} ${p.name}`;
+        btn.innerHTML = `<span class="swatches"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>`;
         btn.addEventListener("click", () => applyPalette(p.id));
         bar.appendChild(btn);
       });
@@ -1124,6 +1338,140 @@
     initFilters();
     applyPalette(state.paletteId);
     updateAll();
+
+    // ===== 微缩场景题库 =====
+    const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
+    let pState = { diff: "all", q: "", current: null, activePage: "bench" };
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
+    function promptToast(msg) {
+      const t = document.getElementById("promptToast");
+      t.textContent = msg; t.classList.add("show");
+      clearTimeout(promptToast.timer);
+      promptToast.timer = setTimeout(() => t.classList.remove("show"), 1800);
+    }
+
+    function getFilteredPrompts() {
+      const q = pState.q.trim().toLowerCase();
+      return PROMPTS.filter(p =>
+        (pState.diff === "all" || p.difficulty === pState.diff) &&
+        (!q || p.title.toLowerCase().includes(q) || p.no === q ||
+          (p.source || "").toLowerCase().includes(q) || p.prompt.toLowerCase().includes(q)));
+    }
+
+    function renderPromptList() {
+      const rows = getFilteredPrompts();
+      const list = document.getElementById("promptList");
+      document.getElementById("promptCountSub").textContent =
+        `当前 ${rows.length} / ${PROMPTS.length} 条 · 简单 ${PROMPTS.filter(p=>p.difficulty==="简单").length} · 普通 ${PROMPTS.filter(p=>p.difficulty==="普通").length} · 困难 ${PROMPTS.filter(p=>p.difficulty==="困难").length}`;
+      if (!rows.length) {
+        list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">没有匹配的提示词</div>`;
+        return;
+      }
+      list.innerHTML = rows.map(p => `
+        <button class="prompt-item${pState.current === p.no ? " active" : ""}" data-no="${esc(p.no)}">
+          <span class="no">${esc(p.no)}</span>
+          <span class="t">${esc(p.title)}</span>
+          <span class="prompt-diff d-${esc(p.difficulty)}">${esc(p.difficulty)}</span>
+          <span class="sz">${p.chars}字</span>
+        </button>`).join("");
+      list.querySelectorAll(".prompt-item").forEach(btn =>
+        btn.addEventListener("click", () => selectPrompt(btn.dataset.no, { copy: true })));
+    }
+
+    function renderPromptDetail() {
+      const p = PROMPTS.find(x => x.no === pState.current);
+      const box = document.getElementById("promptDetail");
+      if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">请选择一条提示词</p>`; return; }
+      box.innerHTML = `
+        <h3>${esc(p.no)} · ${esc(p.title)}</h3>
+        <div class="prompt-meta">
+          <span>难度 <b>${esc(p.difficulty)}</b></span>
+          <span>正文 <b>${p.chars}</b> 字</span>
+          <span><b>${p.paragraphs}</b> 段</span>
+          ${p.source ? `<span>来源 <b>${esc(p.source)}</b></span>` : ""}
+        </div>
+        <div class="prompt-actions">
+          <button class="primary" id="copyPromptBtn">复制提示词</button>
+          <button id="prevPromptBtn">← 上一条</button>
+          <button id="nextPromptBtn">下一条 →</button>
+        </div>
+        <pre class="prompt-body">${esc(p.prompt)}</pre>`;
+      document.getElementById("copyPromptBtn").addEventListener("click", () => copyPrompt(p));
+      document.getElementById("prevPromptBtn").addEventListener("click", () => stepPrompt(-1));
+      document.getElementById("nextPromptBtn").addEventListener("click", () => stepPrompt(1));
+    }
+
+    function selectPrompt(no, { copy = false } = {}) {
+      if (!PROMPTS.some(p => p.no === no)) return;
+      pState.current = no;
+      renderPromptList();
+      renderPromptDetail();
+      if (copy) copyPrompt(PROMPTS.find(p => p.no === no));
+    }
+
+    function stepPrompt(d) {
+      const rows = getFilteredPrompts();
+      if (!rows.length) return;
+      const i = rows.findIndex(p => p.no === pState.current);
+      const n = rows[(i + d + rows.length) % rows.length];
+      selectPrompt(n.no, { copy: true });
+    }
+
+    async function copyPrompt(p) {
+      let ok = false;
+      try { await navigator.clipboard.writeText(p.prompt); ok = true; }
+      catch {
+        const ta = document.createElement("textarea");
+        ta.value = p.prompt; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { ok = document.execCommand("copy"); } catch {}
+        ta.remove();
+      }
+      promptToast(ok ? `已复制「${p.no} ${p.title}」` : "复制失败，请手动选中正文");
+    }
+
+    function initPromptPage() {
+      document.getElementById("promptRule").textContent = PROMPT_DATA.tier_rule || "";
+      document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("#diffFilter .seg-btn").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          pState.diff = btn.dataset.diff;
+          renderPromptList();
+          if (!getFilteredPrompts().some(p => p.no === pState.current)) {
+            const first = getFilteredPrompts()[0];
+            if (first) selectPrompt(first.no, { copy: false });
+          }
+        }));
+      document.getElementById("promptSearch").addEventListener("input", e => {
+        pState.q = e.target.value;
+        renderPromptList();
+      });
+      document.getElementById("exportPromptsBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(getFilteredPrompts(), null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob), a = document.createElement("a");
+        a.href = url; a.download = "diorama-prompts.json"; a.click(); URL.revokeObjectURL(url);
+      });
+      document.querySelectorAll(".page-tab").forEach(tab =>
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".page-tab").forEach(t => t.classList.remove("active"));
+          tab.classList.add("active");
+          pState.activePage = tab.dataset.page;
+          document.getElementById("page-bench").hidden = pState.activePage !== "bench";
+          document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
+        }));
+      document.addEventListener("keydown", e => {
+        if (pState.activePage !== "prompts") return;
+        if (e.target.tagName === "INPUT") return;
+        if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1); }
+        if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1); }
+        if (e.key.toLowerCase() === "c") { const p = PROMPTS.find(x => x.no === pState.current); if (p) copyPrompt(p); }
+      });
+      renderPromptList();
+      if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
+    }
+    initPromptPage();
   </script>
 </body>
 </html>
