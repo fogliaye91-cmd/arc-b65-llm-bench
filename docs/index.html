@@ -77,6 +77,36 @@
       color: var(--text-muted);
     }
 
+    /* Language Switch */
+    .header-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .lang-switch {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .lang-btn.active {
+      background: var(--secondary);
+      color: #FFFFFF;
+    }
+
     /* Palette Switcher */
     .palette-bar {
       display: flex;
@@ -630,36 +660,42 @@
     <header>
       <div class="title-group">
         <h1><span class="title-dot"></span>arc-b65-llm-bench</h1>
-        <p class="subtitle">2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板</p>
+        <p class="subtitle" data-i18n="subtitle">2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板</p>
       </div>
 
-      <div class="palette-bar" id="paletteBar" aria-label="配色方案切换"></div>
+      <div class="header-tools">
+        <div class="lang-switch" id="langSwitch" aria-label="Language">
+          <button class="lang-btn" data-lang="zh">中文</button>
+          <button class="lang-btn" data-lang="en">EN</button>
+        </div>
+        <div class="palette-bar" id="paletteBar" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
+      </div>
     </header>
 
-    <nav class="page-tabs" aria-label="页面切换">
-      <button class="page-tab active" data-page="bench">基准看板</button>
-      <button class="page-tab" data-page="prompts">微缩场景题库</button>
+    <nav class="page-tabs" aria-label="页面切换" data-i18n-aria="navAria">
+      <button class="page-tab active" data-page="bench" data-i18n="tabBench">基准看板</button>
+      <button class="page-tab" data-page="prompts" data-i18n="tabPrompts">微缩场景题库</button>
     </nav>
 
     <div id="page-bench">
     <section class="kpi-grid">
       <div class="kpi-card">
-        <div class="kpi-label">当前筛选最高 Decode</div>
+        <div class="kpi-label" data-i18n="kpiMaxDecode">当前筛选最高 Decode</div>
         <div class="kpi-value accent" id="kpiMaxDecode">—</div>
         <div class="kpi-sub" id="kpiMaxDecodeSub">—</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">当前筛选最高 Prefill</div>
+        <div class="kpi-label" data-i18n="kpiMaxPrefill">当前筛选最高 Prefill</div>
         <div class="kpi-value" id="kpiMaxPrefill">—</div>
         <div class="kpi-sub" id="kpiMaxPrefillSub">—</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">最低短上下文 TTFT</div>
+        <div class="kpi-label" data-i18n="kpiMinTtft">最低短上下文 TTFT</div>
         <div class="kpi-value" id="kpiMinTtft">—</div>
         <div class="kpi-sub" id="kpiMinTtftSub">—</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">匹配记录数</div>
+        <div class="kpi-label" data-i18n="kpiCount">匹配记录数</div>
         <div class="kpi-value" id="kpiCount">—</div>
         <div class="kpi-sub" id="kpiCountSub">含 1×B65 与 2×B65 对比</div>
       </div>
@@ -668,26 +704,26 @@
     <section class="controls-card">
       <div class="control-group">
         <div class="segmented" id="gpuFilter">
-          <button class="seg-btn active" data-gpu="all">全部卡数</button>
-          <button class="seg-btn" data-gpu="1">1×B65 单卡</button>
-          <button class="seg-btn" data-gpu="2">2×B65 双卡</button>
+          <button class="seg-btn active" data-gpu="all" data-i18n="gpuAll">全部卡数</button>
+          <button class="seg-btn" data-gpu="1" data-i18n="gpu1">1×B65 单卡</button>
+          <button class="seg-btn" data-gpu="2" data-i18n="gpu2">2×B65 双卡</button>
         </div>
 
         <select id="modelFilter">
-          <option value="all">全部模型</option>
+          <option value="all" data-i18n="optAllModels">全部模型</option>
         </select>
 
         <select id="engineFilter">
-          <option value="all">全部引擎</option>
+          <option value="all" data-i18n="optAllEngines">全部引擎</option>
         </select>
       </div>
 
       <div class="control-group">
         <label class="toggle-label">
           <input type="checkbox" id="latestOnly" />
-          仅看各模型+卡数最新最优
+          <span data-i18n="latestOnly">仅看各模型+卡数最新最优</span>
         </label>
-        <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." />
+        <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." data-i18n-placeholder="searchPlaceholder" />
       </div>
     </section>
 
@@ -695,8 +731,8 @@
       <div class="panel" style="grid-column:1/-1">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">速度横评（按模型独立分图）</h2>
-            <div class="panel-subtitle">每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本</div>
+            <h2 class="panel-title" data-i18n="barTitle">速度横评（按模型独立分图）</h2>
+            <div class="panel-subtitle" data-i18n="barSub">每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本</div>
           </div>
           <div class="segmented" id="metricToggle">
             <button class="seg-btn active" data-metric="decode">Decode (tok/s)</button>
@@ -709,8 +745,8 @@
       <div class="panel">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">版本演进趋势</h2>
-            <div class="panel-subtitle" id="trendSubtitle">按日期追踪同模型在引擎迭代中的 Decode 变化</div>
+            <h2 class="panel-title" data-i18n="trendTitle">版本演进趋势</h2>
+            <div class="panel-subtitle" id="trendSubtitle" data-i18n="trendSubDefault">按日期追踪同模型在引擎迭代中的 Decode 变化</div>
           </div>
           <select id="trendModelSelect"></select>
         </div>
@@ -723,25 +759,25 @@
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title">明细表（点击表头排序）</h2>
-          <div class="panel-subtitle">精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求</div>
+          <h2 class="panel-title" data-i18n="tableTitle">明细表（点击表头排序）</h2>
+          <div class="panel-subtitle" data-i18n="tableSub">精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求</div>
         </div>
-        <button class="action-btn" id="exportJsonBtn">导出当前筛选 JSON</button>
+        <button class="action-btn" id="exportJsonBtn" data-i18n="exportBtn">导出当前筛选 JSON</button>
       </div>
 
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th data-sort="date">日期<span class="sort-ind">▼</span></th>
-              <th data-sort="model">模型<span class="sort-ind"></span></th>
-              <th data-sort="gpu_count">卡数<span class="sort-ind"></span></th>
-              <th data-sort="engine">引擎 / 版本<span class="sort-ind"></span></th>
-              <th data-sort="quant">量化<span class="sort-ind"></span></th>
-              <th data-sort="decode_tps" style="text-align:right">Decode<span class="sort-ind"></span></th>
-              <th data-sort="prefill_tps" style="text-align:right">Prefill<span class="sort-ind"></span></th>
-              <th data-sort="ttft_short_ms" style="text-align:right">短 TTFT<span class="sort-ind"></span></th>
-              <th data-sort="max_tested_ctx">实测上下文<span class="sort-ind"></span></th>
+              <th data-sort="date"><span data-i18n="thDate">日期</span><span class="sort-ind">▼</span></th>
+              <th data-sort="model"><span data-i18n="thModel">模型</span><span class="sort-ind"></span></th>
+              <th data-sort="gpu_count"><span data-i18n="thGpu">卡数</span><span class="sort-ind"></span></th>
+              <th data-sort="engine"><span data-i18n="thEngine">引擎 / 版本</span><span class="sort-ind"></span></th>
+              <th data-sort="quant"><span data-i18n="thQuant">量化</span><span class="sort-ind"></span></th>
+              <th data-sort="decode_tps" style="text-align:right"><span data-i18n="thDecode">Decode</span><span class="sort-ind"></span></th>
+              <th data-sort="prefill_tps" style="text-align:right"><span data-i18n="thPrefill">Prefill</span><span class="sort-ind"></span></th>
+              <th data-sort="ttft_short_ms" style="text-align:right"><span data-i18n="thTtft">短 TTFT</span><span class="sort-ind"></span></th>
+              <th data-sort="max_tested_ctx"><span data-i18n="thCtx">实测上下文</span><span class="sort-ind"></span></th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
@@ -749,8 +785,8 @@
       </div>
 
       <div class="footer-note">
-        <span>提示：以后补测单卡数据时，只需在源码底部的 <code>BENCH_DATA</code> 数组里追加一条记录即可。</span>
-        <span>口径说明：★ 为当轮实测 · ※ 为历史轮次原样填入 · 当前仓库全部记录为 Tier A。</span>
+        <span data-i18n-html="footNote1">提示：以后补测单卡数据时，只需在源码底部的 <code>BENCH_DATA</code> 数组里追加一条记录即可。</span>
+        <span data-i18n="footNote2">口径说明：★ 为当轮实测 · ※ 为历史轮次原样填入 · 当前仓库全部记录为 Tier A。</span>
       </div>
     </section>
     </div>
@@ -759,38 +795,38 @@
       <section class="panel">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">微缩场景题库</h2>
-            <div class="panel-subtitle">102 条分级提示词 · 点标题即复制 · 按正文长度与段落数划分难度</div>
+            <h2 class="panel-title" data-i18n="promptsTitle">微缩场景题库</h2>
+            <div class="panel-subtitle" data-i18n="promptsSub">102 条分级提示词 · 点标题即复制 · 按正文长度与段落数划分难度</div>
           </div>
           <span class="prompt-rule" id="promptRule"></span>
         </div>
         <div class="prompt-toolbar">
           <div class="segmented" id="diffFilter">
-            <button class="seg-btn active" data-diff="all">全部</button>
-            <button class="seg-btn" data-diff="简单">简单</button>
-            <button class="seg-btn" data-diff="普通">普通</button>
-            <button class="seg-btn" data-diff="困难">困难</button>
+            <button class="seg-btn active" data-diff="all" data-i18n="diffAll">全部</button>
+            <button class="seg-btn" data-diff="简单" data-i18n="diffEasy">简单</button>
+            <button class="seg-btn" data-diff="普通" data-i18n="diffMid">普通</button>
+            <button class="seg-btn" data-diff="困难" data-i18n="diffHard">困难</button>
           </div>
-          <input type="search" id="promptSearch" placeholder="搜索标题 / 编号 / 正文 / 来源…" aria-label="搜索提示词" />
+          <input type="search" id="promptSearch" placeholder="搜索标题 / 编号 / 正文 / 来源…" aria-label="搜索提示词" data-i18n-placeholder="promptSearchPlaceholder" data-i18n-aria="promptSearchAria" />
         </div>
       </section>
 
       <section class="panel" style="margin-top:18px">
         <div class="panel-header">
           <div>
-            <h2 class="panel-title">提示词明细</h2>
+            <h2 class="panel-title" data-i18n="promptDetailTitle">提示词明细</h2>
             <div class="panel-subtitle" id="promptCountSub">—</div>
           </div>
-          <button class="action-btn" id="exportPromptsBtn">导出当前筛选 JSON</button>
+          <button class="action-btn" id="exportPromptsBtn" data-i18n="exportPromptsBtn">导出当前筛选 JSON</button>
         </div>
         <div class="prompt-layout">
-          <aside class="prompt-list" id="promptList" aria-label="提示词列表"></aside>
+          <aside class="prompt-list" id="promptList" aria-label="提示词列表" data-i18n-aria="promptListAria"></aside>
           <article class="prompt-detail" id="promptDetail"></article>
         </div>
       </section>
       <div class="footer-note">
-        <span>提示：点左侧标题即复制；键盘 <code>↑</code>/<code>↓</code> 切换，<code>C</code> 复制当前。</span>
-        <span>数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段</span>
+        <span data-i18n-html="promptsFoot1">提示：点左侧标题即复制；键盘 <code>↑</code>/<code>↓</code> 切换，<code>C</code> 复制当前。</span>
+        <span data-i18n-html="promptsFoot2">数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段</span>
       </div>
     </div>
   </div>
@@ -963,6 +999,190 @@
       { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "Q4_K_M", gpu_count: 2, engine: "llama.cpp", version: "Vulkan", decode_tps: 38.40, prefill_tps: null, prefill_ctx: null, max_tested_ctx: "256K", ttft_short_ms: null, ttft_detail: "未注明", notes: "bench 测速" },
       { date: "2026-12-05", model: "qwen4-35b-a3b", tag: "", quant: "Q4_K_M", gpu_count: 2, engine: "llama.cpp", version: "SYCL", decode_tps: 7.45, prefill_tps: 708.9, prefill_ctx: 32768, max_tested_ctx: "256K", ttft_short_ms: null, ttft_detail: "未注明", notes: "7.3–7.6 tok/s" }
     ];
+
+    const I18N = {
+      zh: {
+        subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
+        paletteAria: "配色方案切换",
+        navAria: "页面切换",
+        tabBench: "基准看板",
+        tabPrompts: "微缩场景题库",
+        kpiMaxDecode: "当前筛选最高 Decode",
+        kpiMaxPrefill: "当前筛选最高 Prefill",
+        kpiMinTtft: "最低短上下文 TTFT",
+        kpiCount: "匹配记录数",
+        gpuAll: "全部卡数", gpu1: "1×B65 单卡", gpu2: "2×B65 双卡",
+        optAllModels: "全部模型", optAllEngines: "全部引擎",
+        latestOnly: "仅看各模型+卡数最新最优",
+        searchPlaceholder: "搜索模型、量化、引擎...",
+        barTitle: "速度横评（按模型独立分图）",
+        barSub: "每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本",
+        trendTitle: "版本演进趋势",
+        trendSubDefault: "按日期追踪同模型在引擎迭代中的 Decode 变化",
+        tableTitle: "明细表（点击表头排序）",
+        tableSub: "精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求",
+        exportBtn: "导出当前筛选 JSON",
+        thDate: "日期", thModel: "模型", thGpu: "卡数", thEngine: "引擎 / 版本", thQuant: "量化",
+        thDecode: "Decode", thPrefill: "Prefill", thTtft: "短 TTFT", thCtx: "实测上下文",
+        footNote1: "提示：以后补测单卡数据时，只需在源码底部的 <code>BENCH_DATA</code> 数组里追加一条记录即可。",
+        footNote2: "口径说明：★ 为当轮实测 · ※ 为历史轮次原样填入 · 当前仓库全部记录为 Tier A。",
+        promptsTitle: "微缩场景题库",
+        promptsSub: "102 条分级提示词 · 点标题即复制 · 按正文长度与段落数划分难度",
+        diffAll: "全部", diffEasy: "简单", diffMid: "普通", diffHard: "困难",
+        promptSearchPlaceholder: "搜索标题 / 编号 / 正文 / 来源…",
+        promptSearchAria: "搜索提示词",
+        promptDetailTitle: "提示词明细",
+        exportPromptsBtn: "导出当前筛选 JSON",
+        promptListAria: "提示词列表",
+        promptsFoot1: "提示：点左侧标题即复制；键盘 <code>↑</code>/<code>↓</code> 切换，<code>C</code> 复制当前。",
+        promptsFoot2: "数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段",
+        kpiCountSub: (d, s) => `2×B65: ${d} 条 · 1×B65: ${s} 条`,
+        noMatchData: "无匹配数据", noPrefill: "无 prefill 记录", noTtft: "无 TTFT 记录",
+        noBarData: "当前筛选没有匹配的柱状图数据",
+        barCount: (n) => `${n} 条`,
+        tipDate: "日期", tipEngine: "引擎", tipQuant: "量化", tipCtx: "上下文",
+        trendSub: (m, n) => `${m} · 共 ${n} 次记录（Decode tok/s）`,
+        legendDual: "2×B65 双卡", legendSingle: "1×B65 单卡",
+        notMeasured: "未测",
+        noRows: "没有匹配的测试记录",
+        tagMeasured: "该轮实测", tagHistory: "历史轮次",
+        promptCountSub: (n, total, e, m, h) => `当前 ${n} / ${total} 条 · 简单 ${e} · 普通 ${m} · 困难 ${h}`,
+        noPrompts: "没有匹配的提示词",
+        charsLabel: (n) => `${n}字`,
+        selectPrompt: "请选择一条提示词",
+        metaDifficulty: "难度", metaBody: "正文", metaChars: "字", metaParas: "段", metaSource: "来源",
+        copyPrompt: "复制提示词", prevPrompt: "← 上一条", nextPrompt: "下一条 →",
+        copiedToast: (s) => `已复制「${s}」`,
+        copyFail: "复制失败，请手动选中正文"
+      },
+      en: {
+        subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
+        paletteAria: "Palette switcher",
+        navAria: "Page tabs",
+        tabBench: "Benchmark",
+        tabPrompts: "Diorama Prompts",
+        kpiMaxDecode: "Top Decode in filter",
+        kpiMaxPrefill: "Top Prefill in filter",
+        kpiMinTtft: "Lowest short-context TTFT",
+        kpiCount: "Matching records",
+        gpuAll: "All cards", gpu1: "1×B65 single", gpu2: "2×B65 dual",
+        optAllModels: "All models", optAllEngines: "All engines",
+        latestOnly: "Latest best per model + cards",
+        searchPlaceholder: "Search model, quantization, engine...",
+        barTitle: "Speed comparison (per-model charts)",
+        barSub: "One chart per model with its own axis; dark = 2×B65 dual, light = 1×B65 single; hover for quantization and version",
+        trendTitle: "Version evolution",
+        trendSubDefault: "Track Decode across engine iterations by date",
+        tableTitle: "Details (click headers to sort)",
+        tableSub: "Core 9 columns; all numbers are Tier A self-reference, C1 single request by default",
+        exportBtn: "Export filtered JSON",
+        thDate: "Date", thModel: "Model", thGpu: "Cards", thEngine: "Engine / Version", thQuant: "Quantization",
+        thDecode: "Decode", thPrefill: "Prefill", thTtft: "Short TTFT", thCtx: "Tested ctx",
+        footNote1: "Tip: to add single-card data later, append an entry to the <code>BENCH_DATA</code> array at the bottom of the source.",
+        footNote2: "Protocol: ★ = measured this round · ※ = historical round as-is · all records in this repo are Tier A.",
+        promptsTitle: "Diorama prompt library",
+        promptsSub: "102 graded prompts · click a title to copy · difficulty by length and paragraph count",
+        diffAll: "All", diffEasy: "Easy", diffMid: "Medium", diffHard: "Hard",
+        promptSearchPlaceholder: "Search title / number / body / source...",
+        promptSearchAria: "Search prompts",
+        promptDetailTitle: "Prompt details",
+        exportPromptsBtn: "Export filtered JSON",
+        promptListAria: "Prompt list",
+        promptsFoot1: "Tip: click a title on the left to copy; ↑/↓ to navigate, C to copy current.",
+        promptsFoot2: "Data: <code>prompts/diorama-100.json</code> · no model-brand fields",
+        tierRuleEn: "Difficulty rule: Easy ≤350 chars and ≤5 paragraphs · Medium otherwise · Hard ≥1200 chars or ≥20 paragraphs (Easy 40 / Medium 37 / Hard 25)",
+        kpiCountSub: (d, s) => `2×B65: ${d} · 1×B65: ${s}`,
+        noMatchData: "No matching data", noPrefill: "No prefill records", noTtft: "No TTFT records",
+        noBarData: "No chart data for the current filter",
+        barCount: (n) => `${n} entries`,
+        tipDate: "Date", tipEngine: "Engine", tipQuant: "Quantization", tipCtx: "Context",
+        trendSub: (m, n) => `${m} · ${n} records (Decode tok/s)`,
+        legendDual: "2×B65 dual", legendSingle: "1×B65 single",
+        notMeasured: "not measured",
+        noRows: "No matching records",
+        tagMeasured: "measured this round", tagHistory: "historical round",
+        promptCountSub: (n, total, e, m, h) => `Showing ${n} / ${total} · Easy ${e} · Medium ${m} · Hard ${h}`,
+        noPrompts: "No matching prompts",
+        charsLabel: (n) => `${n} chars`,
+        selectPrompt: "Select a prompt",
+        metaDifficulty: "Difficulty", metaBody: "Body", metaChars: "chars", metaParas: "paragraphs", metaSource: "Source",
+        copyPrompt: "Copy prompt", prevPrompt: "← Prev", nextPrompt: "Next →",
+        copiedToast: (s) => `Copied "${s}"`,
+        copyFail: "Copy failed — please select the text manually"
+      }
+    };
+
+    const DATA_EN = [
+      ["bench 测速（Tier A，n=3 中位，冷前缀，post-first；reasoning 格，code ", "bench (Tier A, n=3 median, cold prefix, post-first; reasoning cell, code "],
+      ["bench 测速（10 域 512 tok，T=1.0 p=0.95，n=3，post-first）", "bench (10 domains x 512 tok, T=1.0 p=0.95, n=3, post-first)"],
+      ["bench 测速（Tier A 4 格，reasoning 格；sanity 12/12）", "bench (Tier A 4 cells, reasoning cell; sanity 12/12)"],
+      ["bench 测速（Tier A 4 格，reasoning 格）", "bench (Tier A 4 cells, reasoning cell)"],
+      ["HTTP 端到端（含 prefill，xhigh，n=3 中位）", "HTTP end-to-end (incl. prefill, xhigh, n=3 median)"],
+      ["HTTP 端到端（greedy，单次）", "HTTP end-to-end (greedy, single run)"],
+      ["模拟 agent 串行", "simulated agent (serial)"],
+      ["bench 测速", "bench"],
+      ["测速", "bench"],
+      ["旧轮A", "old round A"], ["旧轮B", "old round B"], ["旧轮", "old round"],
+      ["手测", "manual"], ["混合中位", "mixed median"],
+      ["16流总吞吐 931", "16-stream total 931"],
+      ["服务端 decode 330", "server-side decode 330"],
+      ["前缀命中 98%", "prefix hit 98%"],
+      ["中位 / 18.3s 最大", "median / 18.3s max"],
+      ["短 prompt", "short prompt"],
+      ["实测", "tested"], ["未测长文", "long ctx n/a"], ["未注明", "n/a"], ["未测", "not measured"], ["未捕获", "not captured"],
+      ["官方", "official"], ["调优版", "tuned build"], ["移植版", "ported build"], ["drafter关", "drafter off"],
+      ["零参数默认", "zero-flag default"], ["关闭", "off"],
+      ["专家 LRU", "experts LRU"], ["专家", "experts"], ["稠密", "dense"],
+      ["（", " ("], ["）", ")"], ["，", ", "], ["；", "; "], ["、", ", "]
+    ];
+
+    let LANG = localStorage.getItem("b65_lang") || "zh";
+
+    function t(key, ...args) {
+      const table = I18N[LANG] || I18N.zh;
+      let v = table[key];
+      if (v === undefined) v = I18N.zh[key];
+      if (typeof v === "function") return v(...args);
+      return v !== undefined ? v : key;
+    }
+
+    function trData(s) {
+      if (LANG !== "en" || typeof s !== "string") return s;
+      let r = s;
+      for (const pair of DATA_EN) r = r.replaceAll(pair[0], pair[1]);
+      return r;
+    }
+
+    function diffLabel(d) {
+      if (LANG === "zh") return d;
+      return d === "简单" ? "Easy" : d === "普通" ? "Medium" : d === "困难" ? "Hard" : d;
+    }
+
+    function applyLang() {
+      document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
+      document.title = LANG === "zh" ? "arc-b65-llm-bench · 交互式基准测试看板" : "arc-b65-llm-bench · Interactive Benchmark Dashboard";
+      document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+      document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
+      document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
+      document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
+      const rule = document.getElementById("promptRule");
+      if (rule) rule.textContent = LANG === "zh" ? (PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
+      updateAll();
+      renderPromptList();
+      if (pState.current) renderPromptDetail();
+    }
+
+    function initLang() {
+      document.querySelectorAll(".lang-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (btn.dataset.lang === LANG) return;
+          LANG = btn.dataset.lang;
+          localStorage.setItem("b65_lang", LANG);
+          applyLang();
+        });
+      });
+    }
 
     let state = {
       paletteId: localStorage.getItem("b65_palette") || "04",
@@ -1138,11 +1358,11 @@
       document.getElementById("kpiCount").textContent = rows.length;
       const dualCount = rows.filter(r => r.gpu_count === 2).length;
       const singleCount = rows.filter(r => r.gpu_count === 1).length;
-      document.getElementById("kpiCountSub").textContent = `2×B65: ${dualCount} 条 · 1×B65: ${singleCount} 条`;
+      document.getElementById("kpiCountSub").textContent = t("kpiCountSub", dualCount, singleCount);
 
       if (!rows.length) {
         ["kpiMaxDecode", "kpiMaxPrefill", "kpiMinTtft"].forEach(id => document.getElementById(id).textContent = "—");
-        ["kpiMaxDecodeSub", "kpiMaxPrefillSub", "kpiMinTtftSub"].forEach(id => document.getElementById(id).textContent = "无匹配数据");
+        ["kpiMaxDecodeSub", "kpiMaxPrefillSub", "kpiMinTtftSub"].forEach(id => document.getElementById(id).textContent = t("noMatchData"));
         return;
       }
 
@@ -1157,7 +1377,7 @@
         document.getElementById("kpiMaxPrefillSub").textContent = `${topPre.model} · ${topPre.gpu_count}×B65 @ ${topPre.prefill_ctx || ""}`;
       } else {
         document.getElementById("kpiMaxPrefill").textContent = "—";
-        document.getElementById("kpiMaxPrefillSub").textContent = "无 prefill 记录";
+        document.getElementById("kpiMaxPrefillSub").textContent = t("noPrefill");
       }
 
       const ttftRows = rows.filter(r => r.ttft_short_ms !== null);
@@ -1167,7 +1387,7 @@
         document.getElementById("kpiMinTtftSub").textContent = `${minTtft.model} · ${minTtft.gpu_count}×B65 · ${minTtft.engine}`;
       } else {
         document.getElementById("kpiMinTtft").textContent = "—";
-        document.getElementById("kpiMinTtftSub").textContent = "无 TTFT 记录";
+        document.getElementById("kpiMinTtftSub").textContent = t("noTtft");
       }
     }
 
@@ -1189,7 +1409,7 @@
       });
       const models = [...groups.keys()].sort();
       if (!models.length) {
-        container.innerHTML = `<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--text-muted)">当前筛选没有匹配的柱状图数据</div>`;
+        container.innerHTML = `<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--text-muted)">${t("noBarData")}</div>`;
         return;
       }
 
@@ -1201,7 +1421,7 @@
         card.className = "model-chart-card";
         const head = document.createElement("div");
         head.className = "model-chart-head";
-        head.innerHTML = `<strong>${model}</strong><span>${items.length} 条 · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
+        head.innerHTML = `<strong>${model}</strong><span>${t("barCount", items.length)} · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
         const box = document.createElement("div");
         box.className = "model-chart-box";
         box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
@@ -1209,7 +1429,7 @@
         container.appendChild(card);
 
         const shortEngine = e => e.replace("intel-arc-inference-server", "intel-arc").replace("xenithium-server", "xenithium");
-        const labels = items.map(r => `${r.date.slice(5)} · ${r.gpu_count}× · ${shortEngine(r.engine)} · ${r.version.split("(")[0].trim()}`);
+        const labels = items.map(r => `${r.date.slice(5)} · ${r.gpu_count}× · ${shortEngine(r.engine)} · ${trData(r.version.split("(")[0].trim())}`);
         const values = items.map(r => r[metricKey]);
         const colors = items.map(r => r.gpu_count === 2 ? p.dualBar : p.singleBar);
         const canvas = document.createElement("canvas");
@@ -1232,9 +1452,9 @@
                   afterLabel: (context) => {
                     const r = items[context.dataIndex];
                     return [
-                      `日期: ${r.date} | 引擎: ${r.engine} ${r.version}`,
-                      `量化: ${r.quant}`,
-                      `上下文: ${r.max_tested_ctx}`
+                      `${t("tipDate")}: ${r.date} | ${t("tipEngine")}: ${r.engine} ${trData(r.version)}`,
+                      `${t("tipQuant")}: ${trData(r.quant)}`,
+                      `${t("tipCtx")}: ${trData(r.max_tested_ctx)}`
                     ];
                   }
                 }
@@ -1256,11 +1476,11 @@
         .filter(d => d.model === targetModel)
         .sort((a, b) => a.date.localeCompare(b.date));
 
-      const labels = rows.map(r => `${r.date.slice(5)} ${r.gpu_count}× ${r.version}`);
+      const labels = rows.map(r => `${r.date.slice(5)} ${r.gpu_count}× ${trData(r.version)}`);
       const dualData = rows.map(r => r.gpu_count === 2 ? r.decode_tps : null);
       const singleData = rows.map(r => r.gpu_count === 1 ? r.decode_tps : null);
 
-      document.getElementById("trendSubtitle").textContent = `${targetModel} · 共 ${rows.length} 次记录（Decode tok/s）`;
+      document.getElementById("trendSubtitle").textContent = t("trendSub", targetModel, rows.length);
 
       if (lineChart) lineChart.destroy();
       const ctx = document.getElementById("lineChart").getContext("2d");
@@ -1270,7 +1490,7 @@
           labels,
           datasets: [
             {
-              label: "2×B65 双卡",
+              label: t("legendDual"),
               data: dualData,
               borderColor: p.dualBar,
               backgroundColor: p.dualBar,
@@ -1281,7 +1501,7 @@
               pointHoverRadius: 7
             },
             {
-              label: "1×B65 单卡",
+              label: t("legendSingle"),
               data: singleData,
               borderColor: p.accent,
               backgroundColor: p.accent,
@@ -1305,7 +1525,7 @@
               callbacks: {
                 afterLabel: (context) => {
                   const r = rows[context.dataIndex];
-                  return `引擎: ${r.engine} ${r.version} | Prefill: ${r.prefill_tps ? r.prefill_tps + " tok/s" : "未测"}`;
+                  return `${t("tipEngine")}: ${r.engine} ${trData(r.version)} | Prefill: ${r.prefill_tps ? r.prefill_tps + " tok/s" : t("notMeasured")}`;
                 }
               }
             }
@@ -1349,7 +1569,7 @@
 
       const tbody = document.getElementById("tableBody");
       if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:24px;">没有匹配的测试记录</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:24px;">${t("noRows")}</td></tr>`;
         return;
       }
 
@@ -1359,19 +1579,19 @@
           : `<span class="badge badge-single">1×B65</span>`;
         const prefillStr = r.prefill_tps !== null ? `${Math.round(r.prefill_tps).toLocaleString()} <small style="color:var(--text-muted);font-weight:400">@${r.prefill_ctx}</small>` : `<span style="color:var(--text-muted)">—</span>`;
         const ttftStr = r.ttft_short_ms !== null ? `${r.ttft_short_ms} ms` : `<span style="color:var(--text-muted)">—</span>`;
-        const tagHtml = r.tag ? `<span class="badge-star" title="${r.tag === '★' ? '该轮实测' : '历史轮次'}">${r.tag}</span>` : "";
+        const tagHtml = r.tag ? `<span class="badge-star" title="${r.tag === '★' ? t('tagMeasured') : t('tagHistory')}">${r.tag}</span>` : "";
 
         return `
           <tr>
             <td style="white-space:nowrap">${r.date}</td>
             <td><strong>${r.model}</strong>${tagHtml}</td>
             <td>${gpuBadge}</td>
-            <td>${r.engine} <span style="color:var(--text-muted)">${r.version}</span></td>
-            <td style="max-width:210px;font-size:0.79rem;color:var(--text-muted)">${r.quant}</td>
+            <td>${r.engine} <span style="color:var(--text-muted)">${trData(r.version)}</span></td>
+            <td style="max-width:210px;font-size:0.79rem;color:var(--text-muted)">${trData(r.quant)}</td>
             <td class="num">${r.decode_tps.toFixed(2)}</td>
             <td class="num" style="white-space:nowrap">${prefillStr}</td>
-            <td class="num" title="${r.ttft_detail}">${ttftStr}</td>
-            <td style="white-space:nowrap;font-size:0.79rem;color:var(--text-muted)">${r.max_tested_ctx}</td>
+            <td class="num" title="${trData(r.ttft_detail)}">${ttftStr}</td>
+            <td style="white-space:nowrap;font-size:0.79rem;color:var(--text-muted)">${trData(r.max_tested_ctx)}</td>
           </tr>
         `;
       }).join("");
@@ -1413,17 +1633,20 @@
       const rows = getFilteredPrompts();
       const list = document.getElementById("promptList");
       document.getElementById("promptCountSub").textContent =
-        `当前 ${rows.length} / ${PROMPTS.length} 条 · 简单 ${PROMPTS.filter(p=>p.difficulty==="简单").length} · 普通 ${PROMPTS.filter(p=>p.difficulty==="普通").length} · 困难 ${PROMPTS.filter(p=>p.difficulty==="困难").length}`;
+        t("promptCountSub", rows.length, PROMPTS.length,
+          PROMPTS.filter(p=>p.difficulty==="简单").length,
+          PROMPTS.filter(p=>p.difficulty==="普通").length,
+          PROMPTS.filter(p=>p.difficulty==="困难").length);
       if (!rows.length) {
-        list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">没有匹配的提示词</div>`;
+        list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">${t("noPrompts")}</div>`;
         return;
       }
       list.innerHTML = rows.map(p => `
         <button class="prompt-item${pState.current === p.no ? " active" : ""}" data-no="${esc(p.no)}">
           <span class="no">${esc(p.no)}</span>
           <span class="t">${esc(p.title)}</span>
-          <span class="prompt-diff d-${esc(p.difficulty)}">${esc(p.difficulty)}</span>
-          <span class="sz">${p.chars}字</span>
+          <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
+          <span class="sz">${t("charsLabel", p.chars)}</span>
         </button>`).join("");
       list.querySelectorAll(".prompt-item").forEach(btn =>
         btn.addEventListener("click", () => selectPrompt(btn.dataset.no, { copy: true })));
@@ -1432,19 +1655,19 @@
     function renderPromptDetail() {
       const p = PROMPTS.find(x => x.no === pState.current);
       const box = document.getElementById("promptDetail");
-      if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">请选择一条提示词</p>`; return; }
+      if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">${t("selectPrompt")}</p>`; return; }
       box.innerHTML = `
         <h3>${esc(p.no)} · ${esc(p.title)}</h3>
         <div class="prompt-meta">
-          <span>难度 <b>${esc(p.difficulty)}</b></span>
-          <span>正文 <b>${p.chars}</b> 字</span>
-          <span><b>${p.paragraphs}</b> 段</span>
-          ${p.source ? `<span>来源 <b>${esc(p.source)}</b></span>` : ""}
+          <span>${t("metaDifficulty")} <b>${esc(diffLabel(p.difficulty))}</b></span>
+          <span>${t("metaBody")} <b>${p.chars}</b> ${t("metaChars")}</span>
+          <span><b>${p.paragraphs}</b> ${t("metaParas")}</span>
+          ${p.source ? `<span>${t("metaSource")} <b>${esc(p.source)}</b></span>` : ""}
         </div>
         <div class="prompt-actions">
-          <button class="primary" id="copyPromptBtn">复制提示词</button>
-          <button id="prevPromptBtn">← 上一条</button>
-          <button id="nextPromptBtn">下一条 →</button>
+          <button class="primary" id="copyPromptBtn">${t("copyPrompt")}</button>
+          <button id="prevPromptBtn">${t("prevPrompt")}</button>
+          <button id="nextPromptBtn">${t("nextPrompt")}</button>
         </div>
         <pre class="prompt-body">${esc(p.prompt)}</pre>`;
       document.getElementById("copyPromptBtn").addEventListener("click", () => copyPrompt(p));
@@ -1478,7 +1701,7 @@
         try { ok = document.execCommand("copy"); } catch {}
         ta.remove();
       }
-      promptToast(ok ? `已复制「${p.no} ${p.title}」` : "复制失败，请手动选中正文");
+      promptToast(ok ? t("copiedToast", `${p.no} ${p.title}`) : t("copyFail"));
     }
 
     function initPromptPage() {
@@ -1522,6 +1745,8 @@
       if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
     }
     initPromptPage();
+    initLang();
+    applyLang();
   </script>
 </body>
 </html>
