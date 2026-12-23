@@ -33,21 +33,23 @@
 - 并发：除注明外均为 C1（单请求）
 - 所有数字均为 **Tier A（自用参考）**；`parity=unmeasured` 的条目**仅作速度观察**，不是该模型的「答案速度」（标准 §5.3）
 
-## 横向对比表（精选最优 · 截至 2026-12-22）
+## 横向对比表（精选最优 · 截至 2026-12-23）
 
 > 统一说明：除非特别注明，均为 **C1 单请求**、客户端单调钟 `bench` 测速（Tier A 自用参考）。`parity=unmeasured` 仅作速度观察。TTFT 三格为「短 prompt / 中长上下文 / 长上下文」，`@` 后是 prompt token 数。
 
 | 模型 | 量化 | 卡数 | 引擎 / 版本 | Decode | Prefill | TTFT (短/中/长) | 上下文 (Max/实测) | Parity |
 |---|---|---|---|---:|---:|---|---|---|
 | **qwen4-35b-uncensored** | W4A16 | 2×B65 | xenithium `v0.1.0` | **480.8** | 6.8k `@19K` | 31ms / — / 14.2s`@92K` | 1M / 92K | `unmeasured` |
-| **qwen4-35b-a3b** | W4A16 | 2×B65 | intel-arc-infer `v1.9.1` | **401.8** | 8.9k `@92K` | 84ms / — / 10.3s`@92K` | 1M / 98K | `unmeasured` |
+| **qwen4-35b-a3b** | W4A16 | 2×B65 | intel-arc-infer `v1.13.0` | **394.7** | 8.4k `@19K` | 216ms / 2.24s`@19K` / 9.89s`@92K` | 1M / 92K | `unmeasured` |
 | **qwen4-35b-a3b** | W4A16 | 1×B65 | xenithium `v0.2.0` | **369.3** | 4.7k `@92K` | 38ms / — / 19.6s`@92K` | 1M / 92K | `unmeasured` |
-| **qwen38-flash-next** | int3 experts + int4 g64 | 2×B65 | intel-arc-infer `v1.12.0` | **231.5** | 3.8k `@19K` | 394ms / 4.96s`@19K` / 22.1s`@92K` | 262K / 92K | `unmeasured` |
+| **qwen38-flash-next** | int3 experts + int4 g64 | 2×B65 | intel-arc-infer `v1.13.0` | **249.2** | 3.8k `@19K` | 377ms / 4.95s`@19K` / 22.0s`@92K` | 262K / 92K | `unmeasured` |
 | **nemochonk-mistral** | MXFP4+FP8 | 2×B65 | xe-serve `v0.18.0` | **95.1** | 4.1k `@14K` | 140ms / 3.34s`@14K` / 19.6s`@65K` | 262K / 65K | `unmeasured` |
 | **muse-glimmer-1.5-30b** | INT4 QAT | 2×B65 | xe-serve `v0.18.0` | **95.2** | 2.7k `@13K` | 188ms / 4.89s`@13K` / 29.5s`@62K` | 1M / 62K | `unmeasured` |
 | **deepseek-v4.1-flash-1214** | EXL3 2.25bpw | 2×B65 | xe-serve `v0.17.0` (PP2) | **27.3** | 1.5k `@63K` | 1.34s / 11.4s`@13K` / 42.4s`@63K` | 131K / 63K | `unmeasured` |
 
 **Notable Trends：**
+- **2026-12-22/23 intel-arc-inference-server v1.12.0 → v1.13.0（Qwen3.8-Flash-Next int3，2×B65 TP2，DFlash2）**：reasoning **231.5 → 249.2**（+7.6%）/ code 139.3 → 143.6（+3.1%）/ 27K 148.2 → 140.2（−5.4%）/ 91K 137.8 → 138.3（+0.4%）tok/s；prefill 持平（3829`@19K` / 4158`@92K`）；TTFT 377ms / 4.95s`@19K` / 22.0s`@92K`；sanity 12/12。v1.13.0 带 `--vision on`（card0 专家驻留 0.830 vs 1.12.0 测速时 vision off 的 0.842）。
+- **2026-12-23 intel-arc-inference-server v1.13.0 Qwen4-35B-A3B 双卡（W4A16 AutoRound int4 g64，1M ctx，vision on，DFlash2）**：reasoning **394.66**（1.9.1：401.8，−1.8%）/ code 262.54（262.5，持平）/ 27K 251.61（250.9，+0.3%）/ 91K **235.14**（213.9，+9.9%）tok/s；prefill 8449`@19K` / 9256`@92K`（1.9.1 8858`@92K`）；TTFT 216ms / 2.24s`@19K` / 9.89s`@92K`（短 TTFT 84→216 ms）；sanity 12/12。
 - **2026-12-23 xe-serve v0.19.0 四模型复测（Tier A，n=3 中位，冷前缀，post-first）**：`qwen4-35b-a3b-exl3-4.17` 1×B65 **214.01** tok/s（code 179.58；prefill 6631@19K；TTFT 56ms/2.85s@19K/15.90s@92K）；`nemochonk-mistral` 2×B65 **136.88** tok/s（code 108.27；prefill 4754@19K；TTFT 166ms/3.96s@19K/25.59s@91K）；`muse-glimmer-1.5-30b` 1×B65 **113.85** tok/s（code 62.56；prefill 1537@18K；TTFT 288ms/11.94s@18K/93.87s@88K）；`deepseek-v4.1-flash-1214` 2×B65 PP2 host-gb 42 **20.56** tok/s（code 25.37；prefill 918@19K；TTFT 3.41s/20.19s@19K/69.22s@90K）。均取 Tier A reasoning 格，与精选主表中 v0.18.0 短 prompt code 格 / 不同 host-gb 口径不同，仅作量级参考，主表未替换。
 - **2026-12-22 B-Line v1.4.2 → v1.5.0-rc1 双卡（2×B65，10 域 ×3 reps ×512 tok，T=1.0 p=0.95，post-first）**：`nemochonk-nano-95b-a7b`（MXFP4 专家 + Q8_0 dense，KV int4，512K ctx）v1.4.2 DBlaze-2 V2 **95.5** → v1.4.3 自适应 Wide-Tree cut=0.30 **151.1** → v1.4.4 零参数默认 **179.4** tok/s（TTFT 87→72→74 ms；Tier A reasoning 格 126.9，prefill 3158@19K，sanity 12/12、quality strict 10/10）；`muse-glimmer-1.5-30b`（W4-g32 + QAT g256，KV int4，1M ctx，DBlaze-P7，xhigh）v1.4.4 **159.5** tok/s（TTFT 92 ms；Tier A reasoning 格 **217.6**，prefill 2680@18K，sanity 8/12、quality strict 7/10 · semantic 8/10）；v1.5.0-rc1 Layer-1 Engram 嫁接 A/B：α=0 **162.3** / α=1 **138.1** tok/s（α=1 减速 8–12%、高难 QA 净 +1 题，生产维持 v1.4.4 不开 engram）。**注意**：10 域 512 tok 口径与表中 Tier A reasoning 格及 12-21 的 HTTP 端到端口径均不同，不可直接横比。
 - **2026-12-22 Qwen3.8-Flash-Next × intel-arc-inference-server v1.12.0（官方推荐 int3 专家导出，2×B65 TP2，DFlash2，262K ctx，bf16 KV）**：Tier A reasoning 格 **231.5** tok/s（code 139.3 / 27K 摘要 148.2 / 91K 摘要 137.8）；prefill 3826`@19K` / 4151`@92K`；TTFT 0.394s / 4.96s`@19K` / 22.1s`@92K`；sanity 12/12；`spec_parity unmeasured`。较旧行 2026-12-10 xenithium v0.1.0（154.0，同 262K/92K 测点）高约 50%，但引擎与量化不同，仅作量级参考。
@@ -58,10 +60,12 @@
 - `muse-glimmer-1.5-30b` 单卡→双卡收益有限：`v0.17.0-rc.1` 单卡 67.1 → 双卡 77.9 tok/s（+16%，prefill 1.6k→2.7k 提升更大），`v0.18.0` 双卡 95.2；说明该模型 decode 受 drafter 接受率（12–20%）制约而非带宽。
 
 <details>
-<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-23，共 53 行）</b></summary>
+<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-23，共 55 行）</b></summary>
 
 | 日期 | 模型名称 | 量化情况 | 卡数 | 使用引擎 | decode 速度 | prefill 速度 | 上下文长度 | 首字时间 TTFT | 并发数量 | 测速方式 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-23 | qwen38-flash-next ★ | 权重 int3 专家 + int4 g64（KV bf16） | 2×B65 | intel-arc-inference-server v1.13.0（TP2，DFlash2，视觉） | 249.19 tok/s | 3828.76 tok/s @ 18960 tok | 262K max / 91596 实测 | 0.377 s（105 tok）/ 4.95 s（18960 tok）/ 22.03 s（91596 tok） | C1（单请求） | bench 测速 |
+| 2026-12-23 | qwen4-35b-a3b ★ | 权重 W4A16（AutoRound int4 g64；KV bf16） | 2×B65 | intel-arc-inference-server v1.13.0（TP2，DFlash2，视觉） | 394.66 tok/s | 8448.7 tok/s @ 18930 tok | 1M max / 91566 实测 | 0.216 s（76 tok）/ 2.24 s（18930 tok）/ 9.89 s（91566 tok） | C1（单请求） | bench 测速 |
 | 2026-12-23 | qwen4-35b-a3b-exl3-4.17 ★ | 权重 EXL3 4.17bpw（PLE ngram int8，KV int8） | 1×B65 | xe-serve v0.19.0（TP1，MTP-K2，max-seq 262144） | 214.01 tok/s（reasoning 格；code 179.58） | 6631 tok/s @ 18930 tok | 262144 max / 91566 实测 | 0.056 s（76 tok）/ 2.85 s（18930 tok）/ 15.90 s（91566 tok） | C1（单请求） | bench 测速（Tier A，n=3 中位，冷前缀，post-first） |
 | 2026-12-23 | nemochonk-mistral ★ | 权重 MXFP4 专家 + FP8 dense（KV FP8） | 2×B65 | xe-serve v0.19.0（TP2，mtp-k 3，max-seq 262144） | 136.88 tok/s（reasoning 格；code 108.27） | 4754 tok/s @ 18840 tok | 262144 max / 91364 实测 | 0.166 s（61 tok）/ 3.96 s（18840 tok）/ 25.59 s（91364 tok） | C1（单请求） | bench 测速（Tier A，n=3 中位，冷前缀，post-first） |
 | 2026-12-23 | muse-glimmer-1.5-30b ★ | 权重 INT4 QAT（W4A8，gs=256；KV 全局 int4 / SWA FP16） | 1×B65 | xe-serve v0.19.0（TP1，device 1，dflash-k 11，max-seq 262144） | 113.85 tok/s（reasoning 格；code 62.56） | 1537 tok/s @ 18355 tok | 262144 max / 88305 实测 | 0.288 s（186 tok）/ 11.94 s（18355 tok）/ 93.87 s（88305 tok） | C1（单请求） | bench 测速（Tier A，n=3 中位，冷前缀，post-first） |

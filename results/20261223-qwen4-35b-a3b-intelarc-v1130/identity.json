@@ -1,0 +1,35 @@
+{
+ "run_id": "20261223-qwen4-35b-a3b-intelarc-v1130",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 2,
+  "vram_each_gb": 32.5,
+  "bandwidth_gbs": 608,
+  "topology": "TP2"
+ },
+ "engine": {
+  "name": "intel-arc-inference-server",
+  "version_or_commit": "v1.13.0"
+ },
+ "model": {
+  "family": "Qwen4-35B-A3B",
+  "quant_repo": "omitted (local weights directory)"
+ },
+ "quant_disclosure": {
+  "weights": "W4A16 (AutoRound int4 g64 GPTQ)",
+  "activations": "server default",
+  "kv": "bf16"
+ },
+ "runtime": {
+  "context_tokens": 1048576,
+  "sampling": "server default (speed) / greedy temp=0 (parity, quality)",
+  "drafter": "DFlash2 (int4 g64, K<=7 adaptive)"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier": "A",
+  "n": 3,
+  "date_utc": "2026-12-23",
+  "notes": "v1.13.0 tarball; NEO 26.44.40734.8 alt driver; --parallel tp --max-len 1048576 --vision on; experts all resident id order; n-gram table on NVMe (ssd); prefix cache 32GiB; server default sampling"
+ }
+}
