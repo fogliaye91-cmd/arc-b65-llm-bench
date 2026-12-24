@@ -1,0 +1,22 @@
+[sampling] Notice: no generation_config.json found; defaulting to greedy unless --temp is set.
+[sampling] Notice: no eos_token_id in generation_config.json; using 1 from config.json + tokenizer_config.json.
+[deepseek_v41] stage=[0,21) embed.weight: mmap host-gather (reclaimed 1262.5 MiB VRAM)
+[deepseek_v41] hot-profile warm-start [0,21): VRAM=2884 RAM=4762 freq_seeded=8047 (28.8s)
+[deepseek_v41] hot-profile warm-start [21,40): VRAM=2737 RAM=3762 freq_seeded=6716 (29.3s)
+[dsv41-pp] 2 stages, decode/verify hand-off: P2P device-to-device copy
+[tokenizer] Loaded 129280 tokens in 111.2 ms
+[L0] Device 0: Intel(R) Arc(TM) Pro B65 Graphics (pci=0xe222, ip=20.2.0, arch=bmg_g31, VRAM=31.25 GiB)
+[L0] Device 0: uncompressed policy=peer, compression-hints extension=yes
+[L0] Device 1: Intel(R) Arc(TM) Pro B65 Graphics (pci=0xe222, ip=20.2.0, arch=bmg_g31, VRAM=31.25 GiB)
+[L0] Device 1: uncompressed policy=peer, compression-hints extension=yes
+[deepseek_v41] pipeline 2 stage(s) | cpu: AMD EPYC 7302 16-Core Processor (L3=16 MiB x8, 4 threads/LLC)
+  stage 0: device 0, layers 0-20, 77.9 / 30.2 GiB (offload): DeepSeek-V4.1 H=5120 L=40 [0,21) heads=64x512 E=384 top6 I=2304 | experts: 2884 VRAM slots + 64 decode probation (promote>=4, cold>=6) (1091@10.59MiB+1793@8.48MiB, LRU offload), host tier 4762 slots | engram: L1=FP8 L14=FP8 RAM row cache 1048576 rows (264 MiB), io=O_DIRECT
+  stage 1: device 1, layers 21-39, 76.4 / 30.2 GiB (offload): DeepSeek-V4.1 H=5120 L=40 [21,40) heads=64x512 E=384 top6 I=2304 | experts: 2737 VRAM slots + 81 decode probation (promote>=4, cold>=6) (1519@8.48MiB+1094@10.59MiB+124@16.92MiB, LRU offload), host tier 3856 slots | DSpark mtp | no engram
+  stage hand-off: P2P
+  yoco prefill: exact, layers 20-39 run the last 2541..128 prompt tokens | --dspark 5
+[prefix-cache] enabled (lineage live-slot + checkpoint host budget=512 MiB)
+[http] Listening on http://127.0.0.1:8000 | model=DeepSeek-V4.1-Flash-1214-EXL3-2.25bpw | family=deepseek_v41 | max_seq=131072 | max_concurrent=1 | auth=none
+[http] Endpoints: GET /health, GET /metrics, GET /v1/models, GET /v1/capabilities, POST /tokenize, POST /detokenize, POST /v1/chat/completions, POST /v1/completions, POST /v1/messages, POST /v1/messages/count_tokens, POST /v1/responses
+[responses] history=on bytes=536870912 count=128 expanded_bytes=134217728 in_flight_bytes=1073741824 token_cache_bytes=0 ttl=3600s store_default=false http_workers=8 vision_cache_bytes=0
+
+[http] Shutdown complete.

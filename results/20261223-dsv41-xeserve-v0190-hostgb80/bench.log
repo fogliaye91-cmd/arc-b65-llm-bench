@@ -1,0 +1,21 @@
+cell p0_code_g1024
+  [p0_code_g1024] run0 pt=50 ct=1024 ttft=26.1472 post1=27.69 e2e=63.0924
+  [p0_code_g1024] run1 pt=57 ct=1024 ttft=1.7446 post1=23.34 e2e=45.5683
+  [p0_code_g1024] run2 pt=56 ct=1024 ttft=1.8073 post1=26.2 e2e=40.8475
+  [p0_code_g1024] run3 pt=57 ct=1024 ttft=1.8494 post1=30.22 e2e=35.7032
+cell p0_reasoning_g1024
+  [p0_reasoning_g1024] run0 pt=69 ct=246 ttft=2.16 post1=14.04 e2e=19.6155
+  [p0_reasoning_g1024] run1 pt=77 ct=419 ttft=2.1997 post1=19.43 e2e=23.7144
+  [p0_reasoning_g1024] run2 pt=77 ct=537 ttft=2.0999 post1=22.09 e2e=26.3607
+  [p0_reasoning_g1024] run3 pt=75 ct=385 ttft=1.9719 post1=26.16 e2e=16.6526
+cell p27000_summarize_g512
+  [p27000_summarize_g512] run0 pt=18531 ct=512 ttft=15.637 post1=15.26 e2e=49.1166
+  [p27000_summarize_g512] run1 pt=18537 ct=512 ttft=15.4541 post1=19.4 e2e=41.7933
+  [p27000_summarize_g512] run2 pt=18537 ct=512 ttft=15.404 post1=21.67 e2e=38.9827
+  [p27000_summarize_g512] run3 pt=18538 ct=512 ttft=15.3427 post1=21.99 e2e=38.5788
+cell p131071_summarize_g512
+  [p131071_summarize_g512] run0 pt=89835 ct=512 ttft=64.9375 post1=23.09 e2e=87.0676
+  [p131071_summarize_g512] run1 pt=89842 ct=512 ttft=60.7278 post1=22.5 e2e=83.4342
+  [p131071_summarize_g512] run2 pt=89843 ct=512 ttft=60.4944 post1=23.38 e2e=82.3514
+  [p131071_summarize_g512] run3 pt=89840 ct=512 ttft=60.4094 post1=24.37 e2e=81.3745
+saved results/20261223-dsv41-xeserve-v0190-hostgb80/results.json
