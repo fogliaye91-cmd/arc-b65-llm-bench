@@ -1,0 +1,35 @@
+{
+ "run_id": "20261226-hy41-flash-bline-v156",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 2,
+  "vram_each_gb": 32.5,
+  "bandwidth_gbs": 608,
+  "topology": "TP2"
+ },
+ "engine": {
+  "name": "B-Line",
+  "version_or_commit": "v1.5.6"
+ },
+ "model": {
+  "family": "hy4.1-flash",
+  "quant_repo": "omitted (local weights directory)"
+ },
+ "quant_disclosure": {
+  "weights": "IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense",
+  "activations": "server default",
+  "kv": "int4"
+ },
+ "runtime": {
+  "context_tokens": 262144,
+  "sampling": "server default (speed) / greedy temp=0 (parity, quality)",
+  "drafter": "DBlaze-V3 (--spec-mode exact --drafter-cut 0.05)"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier": "A",
+  "n": 3,
+  "date_utc": "2026-12-26",
+  "notes": "2xB60-48GB-IQ2XXS-Mix + Engram-FP8 mmap; native GPU BF16 Vision-Hy41 on card 1; L0-42L-single SYCL graphs (explicit SYCL_UR_USE_LEVEL_ZERO_V2=1); model max ctx 1048576, runtime ctx 262144; manual instance on 127.0.0.1:8003"
+ }
+}
