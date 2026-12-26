@@ -945,6 +945,7 @@
 
     // 基准测试数据（未来补单卡数据时，直接向此数组追加对象即可）
     const BENCH_DATA = [
+      { date: "2026-12-26", model: "hy4.1-flash (DERISKED)", tag: "★", quant: "IQ2_XXS gu / IQ2_S+IQ2_XXS dn + DERISKED 50-tensor overlay (KV int4)", gpu_count: 2, engine: "B-Line", version: "v1.5.7 (TP2, DBlaze-V3 cut=0.05, GPU vision, 4 slots)", decode_tps: 119.88, prefill_tps: 872.92, prefill_ctx: 18552, max_tested_ctx: "256K / 90K 实测", ttft_short_ms: 154, ttft_detail: "154ms(67) / 21.25s(19K) / 106.37s(90K)", notes: "bench 测速（Tier A 4 格，reasoning 格 post-first；code 88.71；quality 8/10·8/10；sanity 9/12；status partial，parity unmeasured；DERISKED 权重）" },
       { date: "2026-12-26", model: "hy4.1-flash", tag: "★", quant: "IQ2_XXS gu / IQ2_S+IQ2_XXS dn (KV int4)", gpu_count: 2, engine: "B-Line", version: "v1.5.6 (TP2, DBlaze-V3 cut=0.05, GPU vision)", decode_tps: 76.99, prefill_tps: 488.0, prefill_ctx: 18553, max_tested_ctx: "256K / 90K 实测", ttft_short_ms: 142, ttft_detail: "142ms / 38.0s(19K) / 188.5s(90K)", notes: "bench 测速（Tier A 4 格，reasoning 格 post-first；code 59.02；quality 10/10；sanity 9/12，关 thinking 11/12；parity unmeasured）" },
       { date: "2026-12-24", model: "muse-glimmer-1.5-30b", tag: "★", quant: "W4-g32 + QAT g256 (KV int4)", gpu_count: 2, engine: "B-Line", version: "v1.5.1 (TP2, DBlaze-P7, no KVQSA, Tier A)", decode_tps: 229.6, prefill_tps: 3175, prefill_ctx: 18368, max_tested_ctx: "1M / 88K 实测", ttft_short_ms: 93, ttft_detail: "93ms(179) / 38.29s(88K)", notes: "bench 测速（Tier A 4 格，reasoning 格；code 141.4）" },
       { date: "2026-12-24", model: "nemochonk-nano-95b-a7b", tag: "★", quant: "MXFP4 专家 + Q8_0 dense (KV int4)", gpu_count: 2, engine: "B-Line", version: "v1.5.1 (TP2, DBlaze-2 V2, Tier A)", decode_tps: 142.2, prefill_tps: 3117, prefill_ctx: 18840, max_tested_ctx: "512K / 91K 实测", ttft_short_ms: 96, ttft_detail: "96ms(42) / 36.36s(91K)", notes: "bench 测速（Tier A 4 格，reasoning 格；code 88.4）" },
@@ -1120,6 +1121,7 @@
     };
 
     const DATA_EN = [
+      ["bench 测速（Tier A 4 格，reasoning 格 post-first；code 88.71；quality 8/10·8/10；sanity 9/12；status partial，parity unmeasured；DERISKED 权重）", "bench (Tier A 4 cells, reasoning cell post-first; code 88.71; quality 8/10·8/10; sanity 9/12; status partial, parity unmeasured; DERISKED weights)"],
       ["bench 测速（Tier A，n=3 中位，冷前缀，post-first；reasoning 格，code ", "bench (Tier A, n=3 median, cold prefix, post-first; reasoning cell, code "],
       ["bench 测速（10 域 512 tok，T=1.0 p=0.95，n=3，post-first）", "bench (10 domains x 512 tok, T=1.0 p=0.95, n=3, post-first)"],
       ["bench 测速（Tier A 4 格，reasoning 格；sanity 12/12）", "bench (Tier A 4 cells, reasoning cell; sanity 12/12)"],

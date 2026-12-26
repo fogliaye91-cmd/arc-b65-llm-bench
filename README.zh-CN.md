@@ -43,12 +43,13 @@
 | **qwen4-35b-a3b** | W4A16 | 2×B65 | intel-arc-infer `v1.13.0` | **394.7** | 8.4k `@19K` | 216ms / 2.24s`@19K` / 9.89s`@92K` | 1M / 92K | `unmeasured` |
 | **qwen4-35b-a3b** | W4A16 | 1×B65 | xenithium `v0.2.0` | **369.3** | 4.7k `@92K` | 38ms / — / 19.6s`@92K` | 1M / 92K | `unmeasured` |
 | **qwen38-flash-next** | int3 experts + int4 g64 | 2×B65 | intel-arc-infer `v1.13.0` | **249.2** | 3.8k `@19K` | 377ms / 4.95s`@19K` / 22.0s`@92K` | 262K / 92K | `unmeasured` |
-| **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense | 2×B65 | B-Line `v1.5.6` (TP2, DBlaze-V3 cut=0.05, GPU vision) | 76.99 | 488 `@19K` | 142ms / 38.0s@19K / 188.5s@90K | 256K / 90K | `unmeasured` |
+| **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense + DERISKED 50-tensor overlay (uncensored) | 2×B65 | B-Line `v1.5.7` (TP2, DBlaze-V3 cut=0.05, GPU vision) | 119.9 | 873 `@19K` | 154ms / 21.3s@19K / 106.4s@90K | 256K / 90K | `unmeasured` |
 | **nemochonk-mistral** | MXFP4+FP8 | 2×B65 | xe-serve `v0.18.0` | **95.1** | 4.1k `@14K` | 140ms / 3.34s`@14K` / 19.6s`@65K` | 262K / 65K | `unmeasured` |
 | **muse-glimmer-1.5-30b** | INT4 QAT | 2×B65 | xe-serve `v0.18.0` | **95.2** | 2.7k `@13K` | 188ms / 4.89s`@13K` / 29.5s`@62K` | 1M / 62K | `unmeasured` |
 | **deepseek-v4.1-flash-1214** | EXL3 2.25bpw | 2×B65 | xe-serve `v0.17.0` (PP2) | **27.3** | 1.5k `@63K` | 1.34s / 11.4s`@13K` / 42.4s`@63K` | 131K / 63K | `unmeasured` |
 
 **Notable Trends：**
+- **2026-12-26 B-Line v1.5.7 Hy4.1-flash DERISKED Tier A（2×B65，Tier A reasoning 格）**：reasoning **119.9** / code 88.71 / 27K 摘要 83.55 / 91K 摘要 70.28 post-first tok/s；prefill 873`@19K` / 845`@90K` tok/s；TTFT 131ms（48 tok）/ 21.25s`@19K` / 106.37s`@90K`；sanity 9/12（I3、I4、R4），quality strict 8/10 · semantic 8/10（json、capital 空答）；status partial，`spec_parity unmeasured`。对照 v1.5.6 stock（76.99 / 59.02 / 55.79 / 48.86，prefill 488 / 477，quality 10/10）：reasoning +55.7%、code +50.3%、prefill +78.9%，但 quality 掉到 8/10——且本轮是 DERISKED（无审核）50 张量 overlay，v1.5.6 的 DERISKED 只跑过 smoke，所以这不是纯引擎版本对照。
 - **2026-12-26 B-Line v1.5.6 Hy4.1-flash 新模型（2×B65，Tier A reasoning 格）**：reasoning **76.99** / code 59.02 / 27K 摘要 55.79 / 91K 摘要 48.86 post-first tok/s；prefill 488`@19K` / 477`@90K` tok/s；TTFT 142ms / 38.02s`@19K` / 188.51s`@90K`；262K ctx int4 KV，DBlaze-V3（`--spec-mode exact --drafter-cut 0.05`），原生 GPU BF16 视觉开启。质量 strict 10/10 · semantic 10/10；sanity 9/12（T=0 贪心思考自疑循环挂掉 I3/R4；关 `--default-thinking off` 后为 11/12，仅剩 T4 纯文本函数调用格式问题）。`spec_parity unmeasured`。
 - **2026-12-24 B-Line v1.5.1 双模型 Tier A（2×B65，Tier A reasoning 格）**：`muse-glimmer-1.5-30b`（DBlaze-P7，无 KVQSA，1M int4 KV）**229.6** tok/s（code 141.4；prefill 3175@18K；TTFT 93ms/38.29s@88K；sanity 8/12、quality strict 8/10 · semantic 9/10）；`nemochonk-nano-95b-a7b`（DBlaze-2 V2 零参数默认，512K int4 KV）**142.2** tok/s（code 88.4；prefill 3117@19K；TTFT 96ms/36.36s@91K；sanity 12/12、quality 10/10）。同引擎版本只保留最优一行：v1.5.1 的 10 域 512 tok 口径（muse 162.9 / KVQSA 153.6）未重复入库；`deepseek-v4.1-flash-1214` v0.19.0 由 host-gb 42（20.56）更新为 host-gb 80（**22.09**，code 26.20，prefill 1485@90K）。
 - **2026-12-22/23 intel-arc-inference-server v1.12.0 → v1.13.0（Qwen3.8-Flash-Next int3，2×B65 TP2，DFlash2）**：reasoning **231.5 → 249.2**（+7.6%）/ code 139.3 → 143.6（+3.1%）/ 27K 148.2 → 140.2（−5.4%）/ 91K 137.8 → 138.3（+0.4%）tok/s；prefill 持平（3829`@19K` / 4158`@92K`）；TTFT 377ms / 4.95s`@19K` / 22.0s`@92K`；sanity 12/12。v1.13.0 带 `--vision on`（card0 专家驻留 0.830 vs 1.12.0 测速时 vision off 的 0.842）。
@@ -63,10 +64,11 @@
 - `muse-glimmer-1.5-30b` 单卡→双卡收益有限：`v0.17.0-rc.1` 单卡 67.1 → 双卡 77.9 tok/s（+16%，prefill 1.6k→2.7k 提升更大），`v0.18.0` 双卡 95.2；说明该模型 decode 受 drafter 接受率（12–20%）制约而非带宽。
 
 <details>
-<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-26，共 60 行）</b></summary>
+<summary><b>点击展开：完整历史横评表（2026-12-05 ~ 2026-12-26，共 61 行）</b></summary>
 
 | 日期 | 模型名称 | 量化情况 | 卡数 | 使用引擎 | decode 速度 | prefill 速度 | 上下文长度 | 首字时间 TTFT | 并发数量 | 测速方式 |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-26 | hy4.1-flash (DERISKED) ★ | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense + Blackfrost DERISKED 50-tensor overlay（KV int4） | 2×B65 | B-Line v1.5.7（TP2，DBlaze-V3 `--spec-mode exact --drafter-cut 0.05`，原生 GPU BF16 Vision，4 slots，Tier A） | 119.9 tok/s（reasoning 格；code 88.71） | 873 tok/s @ 18552 tok | 262144 max / 89925 实测 | 131 ms（48 tok）/ 21.25 s（18552 tok）/ 106.37 s（89925 tok） | C1（单请求） | bench（Tier A，n=3，status partial，sanity 9/12，quality 8/10·8/10，parity unmeasured） |
 | 2026-12-26 | hy4.1-flash ★ | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense（KV int4） | 2×B65 | B-Line v1.5.6（TP2，DBlaze-V3 `--spec-mode exact --drafter-cut 0.05`，原生 GPU BF16 Vision，Tier A） | 76.99 tok/s（reasoning 格；code 59.02） | 488.0 tok/s @ 18553 tok | 262144 max / 89925 实测 | 142 ms / 38.02 s（18553 tok）/ 188.51 s（89925 tok） | C1（单请求） | bench（Tier A，n=3，status partial，sanity 9/12，parity unmeasured） |
 | 2026-12-24 | muse-glimmer-1.5-30b ★ | 权重 W4-g32 + QAT g256（KV int4） | 2×B65 | B-Line v1.5.1（TP2，DBlaze-P7，无 KVQSA，Tier A） | 229.6 tok/s | 3175 tok/s @ 18368 tok | 1048576 max / 88317 实测 | 93 ms（179 tok）/ 38.29 s（88317 tok） | C1（单请求） | bench 测速 |
 | 2026-12-24 | nemochonk-nano-95b-a7b ★ | 权重 MXFP4 专家 + Q8_0 dense（KV int4） | 2×B65 | B-Line v1.5.1（TP2，DBlaze-2 V2，Tier A） | 142.2 tok/s | 3117 tok/s @ 18840 tok | 524288 max / 91364 实测 | 96 ms（42 tok）/ 36.36 s（91364 tok） | C1（单请求） | bench 测速 |
@@ -143,7 +145,7 @@
 3. 并发维度基本空白：几乎全部为 C1，仅 12-05 一行记录过 16 流总吞吐 931 tok/s。
 4. 质量评测、视觉输入、Tier B/C 完整矩阵（n=5、18 格）尚未跑过。
 5. `fixtures/corpus` 为冻结的模板生成技术文本（4 个文件，各约 276 KB，去重后约一半行唯一），用于长 prompt 填充；它不是外部真实语料，与标准 §3.3「多样化自然文本」有差距，**升级 Tier B 的待办**：替换为真实外部开源文本切片（Wikipedia / 开源代码仓库），避免 speculative decoding（DFlash2 / DSpark）接受率虚高。
-6. 2026-12-17 之后的多轮结果已按台账格式补入 `LEDGER.md` 的 WIN-006~019（按日期升序）；其中仅 3 个 run 的 raw 数据随仓库发布，其余标注 `archived (not in repo)`。
+6. 2026-12-17 之后的多轮结果已按台账格式补入 `LEDGER.md`（WIN-006 起，按日期升序）；截至 2026-12-26 有 11 个 run 目录的 raw 数据随仓库发布，其余标注 `archived (not in repo)`。
 
 ## License
 

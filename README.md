@@ -43,12 +43,13 @@ Local LLM inference benchmark records on a dual Intel Arc Pro B65 workstation: t
 | **qwen4-35b-a3b** | W4A16 | 2×B65 | intel-arc-infer `v1.13.0` | **394.7** | 8.4k `@19K` | 216ms / 2.24s`@19K` / 9.89s`@92K` | 1M / 92K | `unmeasured` |
 | **qwen4-35b-a3b** | W4A16 | 1×B65 | xenithium `v0.2.0` | **369.3** | 4.7k `@92K` | 38ms / — / 19.6s`@92K` | 1M / 92K | `unmeasured` |
 | **qwen38-flash-next** | int3 experts + int4 g64 | 2×B65 | intel-arc-infer `v1.13.0` | **249.2** | 3.8k `@19K` | 377ms / 4.95s`@19K` / 22.0s`@92K` | 262K / 92K | `unmeasured` |
-| **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense | 2×B65 | B-Line `v1.5.6` (TP2, DBlaze-V3 cut=0.05, GPU vision) | 76.99 | 488 `@19K` | 142ms / 38.0s@19K / 188.5s@90K | 256K / 90K | `unmeasured` |
+| **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense + DERISKED 50-tensor overlay (uncensored) | 2×B65 | B-Line `v1.5.7` (TP2, DBlaze-V3 cut=0.05, GPU vision) | 119.9 | 873 `@19K` | 154ms / 21.3s@19K / 106.4s@90K | 256K / 90K | `unmeasured` |
 | **nemochonk-mistral** | MXFP4+FP8 | 2×B65 | xe-serve `v0.18.0` | **95.1** | 4.1k `@14K` | 140ms / 3.34s`@14K` / 19.6s`@65K` | 262K / 65K | `unmeasured` |
 | **muse-glimmer-1.5-30b** | INT4 QAT | 2×B65 | xe-serve `v0.18.0` | **95.2** | 2.7k `@13K` | 188ms / 4.89s`@13K` / 29.5s`@62K` | 1M / 62K | `unmeasured` |
 | **deepseek-v4.1-flash-1214** | EXL3 2.25bpw | 2×B65 | xe-serve `v0.17.0` (PP2) | **27.3** | 1.5k `@63K` | 1.34s / 11.4s`@13K` / 42.4s`@63K` | 131K / 63K | `unmeasured` |
 
 **Notable Trends:**
+- **2026-12-26 B-Line v1.5.7 Hy4.1-flash DERISKED Tier A (2×B65, Tier A reasoning cell)**: reasoning **119.9** / code 88.71 / 27K summary 83.55 / 91K summary 70.28 post-first tok/s; prefill 873`@19K` / 845`@90K` tok/s; TTFT 131ms (48 tok) / 21.25s`@19K` / 106.37s`@90K`; sanity 9/12 (I3, I4, R4), quality strict 8/10 · semantic 8/10 (json, capital empty answers); status partial, `spec_parity unmeasured`. vs v1.5.6 stock (76.99 / 59.02 / 55.79 / 48.86, prefill 488 / 477, quality 10/10): reasoning +55.7%, code +50.3%, prefill +78.9%, but quality drops to 8/10 — and this run uses the DERISKED (uncensored) 50-tensor overlay, which on v1.5.6 only had a smoke test, so the delta is not a pure engine-version comparison.
 - **2026-12-26 B-Line v1.5.6 Hy4.1-flash new model (2×B65, Tier A reasoning cell)**: reasoning **76.99** / code 59.02 / 27K summary 55.79 / 91K summary 48.86 post-first tok/s; prefill 488`@19K` / 477`@90K` tok/s; TTFT 142ms / 38.02s`@19K` / 188.51s`@90K`; KV int4 at 262K ctx, DBlaze-V3 (`--spec-mode exact --drafter-cut 0.05`), native GPU BF16 Vision on. Quality strict 10/10 · semantic 10/10; sanity 9/12 (greedy T=0 thinking self-doubt loop on I3/R4; with `--default-thinking off` sanity becomes 11/12, remaining T4 fail is plain-text function call format). `spec_parity unmeasured`.
 - **2026-12-24 B-Line v1.5.1 dual-model Tier A (2×B65, Tier A reasoning cell)**: `muse-glimmer-1.5-30b` (DBlaze-P7, no KVQSA, 1M int4 KV) **229.6** tok/s (code 141.4; prefill 3175@18K; TTFT 93ms/38.29s@88K; sanity 8/12, quality strict 8/10 · semantic 9/10); `nemochonk-nano-95b-a7b` (DBlaze-2 V2 zero-flag default, 512K int4 KV) **142.2** tok/s (code 88.4; prefill 3117@19K; TTFT 96ms/36.36s@91K; sanity 12/12, quality 10/10). One best row per engine version: the v1.5.1 10-domain 512-tok cells (muse 162.9 / KVQSA 153.6) are not duplicated; `deepseek-v4.1-flash-1214` v0.19.0 updated from host-gb 42 (20.56) to host-gb 80 (**22.09**, code 26.20, prefill 1485@90K).
 - **2026-12-22/23 intel-arc-inference-server v1.12.0 → v1.13.0 (Qwen3.8-Flash-Next int3, 2×B65 TP2, DFlash2)**: reasoning **231.5 → 249.2** (+7.6%) / code 139.3 → 143.6 (+3.1%) / 27K 148.2 → 140.2 (−5.4%) / 91K 137.8 → 138.3 (+0.4%) tok/s; prefill flat (3829`@19K` / 4158`@92K`); TTFT 377ms / 4.95s`@19K` / 22.0s`@92K`; sanity 12/12. v1.13.0 ran with `--vision on` (card0 expert residency 0.830 vs 0.842 when 1.12.0 was benchmarked with vision off).
@@ -63,10 +64,11 @@ Local LLM inference benchmark records on a dual Intel Arc Pro B65 workstation: t
 - `muse-glimmer-1.5-30b` single→dual card gain is limited: `v0.17.0-rc.1` single 67.1 → dual 77.9 tok/s (+16%, prefill 1.6k→2.7k gains more), `v0.18.0` dual 95.2; decode is limited by drafter acceptance (12–20%), not bandwidth.
 
 <details>
-<summary><b>Click to expand: full historical comparison table (2026-12-05 ~ 2026-12-26, 60 rows)</b></summary>
+<summary><b>Click to expand: full historical comparison table (2026-12-05 ~ 2026-12-26, 61 rows)</b></summary>
 
 | Date | Model | Quantization | Cards | Engine | Decode | Prefill | Context | TTFT | Concurrency | Method |
 |---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-26 | hy4.1-flash (DERISKED) ★ | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense + Blackfrost DERISKED 50-tensor overlay（KV int4） | 2×B65 | B-Line v1.5.7（TP2，DBlaze-V3 `--spec-mode exact --drafter-cut 0.05`，原生 GPU BF16 Vision，4 slots，Tier A） | 119.9 tok/s（reasoning 格；code 88.71） | 873 tok/s @ 18552 tok | 262144 max / 89925 实测 | 131 ms（48 tok）/ 21.25 s（18552 tok）/ 106.37 s（89925 tok） | C1（单请求） | bench（Tier A，n=3，status partial，sanity 9/12，quality 8/10·8/10，parity unmeasured） |
 | 2026-12-26 | hy4.1-flash ★ | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + Q8_G32 dense（KV int4） | 2×B65 | B-Line v1.5.6（TP2，DBlaze-V3 `--spec-mode exact --drafter-cut 0.05`，原生 GPU BF16 Vision，Tier A） | 76.99 tok/s（reasoning 格；code 59.02） | 488.0 tok/s @ 18553 tok | 262144 max / 89925 实测 | 142 ms / 38.02 s（18553 tok）/ 188.51 s（89925 tok） | C1（单请求） | bench（Tier A，n=3，status partial，sanity 9/12，parity unmeasured） |
 | 2026-12-24 | muse-glimmer-1.5-30b ★ | weights W4-g32 + QAT g256 (KV int4) | 2×B65 | B-Line v1.5.1 (TP2, DBlaze-P7, no KVQSA, Tier A) | 229.6 tok/s | 3175 tok/s @ 18368 tok | 1048576 max / 88317 tested | 93 ms (179 tok)/ 38.29 s (88317 tok) | C1 (single request) | bench |
 | 2026-12-24 | nemochonk-nano-95b-a7b ★ | weights MXFP4 experts + Q8_0 dense (KV int4) | 2×B65 | B-Line v1.5.1 (TP2, DBlaze-2 V2, Tier A) | 142.2 tok/s | 3117 tok/s @ 18840 tok | 524288 max / 91364 tested | 96 ms (42 tok)/ 36.36 s (91364 tok) | C1 (single request) | bench |
@@ -143,7 +145,7 @@ Protocol differences per round and configuration A/Bs are in [`docs/ROUND-NOTES.
 3. Concurrency is largely blank: almost all rows are C1; only the 12-05 row records a 16-stream aggregate of 931 tok/s.
 4. Quality evaluation, vision input and the full Tier B/C matrix (n=5, 18 cells) have not been run yet.
 5. `fixtures/corpus` is frozen template-generated technical text (4 files, ~276 KB each, about half the lines unique after dedup) used to fill long prompts; it is not real external corpus and falls short of standard §3.3 "diverse natural text". **Tier B TODO**: replace with real open-source text slices (Wikipedia / open-source repositories) to avoid inflated speculative decoding (DFlash2 / DSpark) acceptance.
-6. Since 2026-12-17 rounds are recorded in `LEDGER.md` WIN-006~019 (ascending by date); only 3 runs ship raw data in this repo, the rest are marked `archived (not in repo)`.
+6. Since 2026-12-17 rounds are recorded in `LEDGER.md` (WIN-006 onward, ascending by date); 11 run directories ship raw data in `results/` as of 2026-12-26, the rest are marked `archived (not in repo)`.
 
 ## License
 
