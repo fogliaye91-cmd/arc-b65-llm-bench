@@ -15,7 +15,7 @@
 | 主机 | AMD EPYC 7302 16-Core / 123.5 GiB RAM |
 | 默认拓扑 | TP2（双卡张量并行） |
 
-## 各模型当前最佳成绩（截至 2026-12-26）
+## 各模型当前最佳成绩（截至 2026-12-27）
 
 每个模型一行：取 [`data/summary.json`](data/summary.json)（单一真相来源）中双卡（`gpu_count == 2`）条目里 `decode_tps` 最高的一条。所有数字均为 Tier A 自用参考、C1 单请求、客户端单调钟、post-first tokSOut。
 
@@ -28,21 +28,21 @@
 | **muse-glimmer-1.5-30b** | W4-g32 + QAT g256（KV int4） | B-Line `v1.5.1`（TP2，DBlaze-P7） | 229.6 | 3175 `@18.4K` | 2026-12-24 |
 | **nemochonk-nano-95b-a7b** | MXFP4 专家 + Q8_0 dense（KV int4） | B-Line `v1.4.4`（TP2，DBlaze-2 V2 零参数默认） | 179.4 | — | 2026-12-22 |
 | **nemochonk-mistral** | MXFP4 专家 + FP8 dense（KV FP8） | xe-serve `v0.19.0`（TP2，mtp-k 3） | 136.88 | 4754 `@18.8K` | 2026-12-23 |
-| **hy4.1-flash (DERISKED)** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + DERISKED 50-tensor overlay（KV int4） | B-Line `v1.5.7`（TP2，DBlaze-V3 cut=0.05，GPU 视觉） | 119.88 | 872.92 `@18.6K` | 2026-12-26 |
+| **hy4.1-flash (DERISKED)** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + DERISKED 50-tensor overlay（KV int4） | B-Line `v1.5.10`（TP2，DBlaze-V3 cut=0.05，GPU 视觉，4 slots） | 130.28 | 1405.52 `@18.6K` | 2026-12-27 |
 | **nemochonk-mistral (agent)** | MXFP4 专家 + FP8 dense（KV FP8） | xe-serve `v0.16.1` | 95.6 | — | 2026-12-19 |
-| **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn（KV int4） | B-Line `v1.5.6`（TP2，DBlaze-V3 cut=0.05，GPU 视觉） | 76.99 | 488.0 `@18.6K` | 2026-12-26 |
+| **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn（KV int4） | B-Line `v1.5.10`（TP2，DBlaze-V3 cut=0.05，GPU 视觉，4 slots） | 134.73 | 1405.73 `@18.6K` | 2026-12-27 |
 | **deepseek-v4.1-flash-1214** | EXL3 2.25bpw（Engram FP8） | xe-serve `v0.16.0` | 33.94 | 1373 `@89.8K` | 2026-12-17 |
 
 说明：`Prefill` 为 tok/s `@` prompt token 数；`—` 表示未测。`nemochonk-mistral (agent)` 为模拟串行 agent 负载，不是标准 Tier A 测格。`qwen4-35b-a3b` 的 461.0 为旧轮次且服务端版本未捕获；有版本记录的最新结果为 intel-arc-inference-server `v1.13.0` 的 394.66 tok/s（2026-12-23）。单卡 1×B65 最佳参考：qwen4-35b-a3b 369.3（xenithium-server `v0.2.0`）、qwen4-35b-uncensored 349.1（xenithium `v0.2.0`）、qwen4-35b-a3b-exl3-4.17 214.01（xe-serve `v0.19.0`）、muse-glimmer-1.5-30b 113.85（xe-serve `v0.19.0`）。
 
-完整 61 条历史对比与交互筛选请看 [Live Dashboard](https://fogliaye91-cmd.github.io/arc-b65-llm-bench/) 或 [`data/summary.json`](data/summary.json)。
+完整 63 条历史对比与交互筛选请看 [Live Dashboard](https://fogliaye91-cmd.github.io/arc-b65-llm-bench/) 或 [`data/summary.json`](data/summary.json)。
 
 ## 目录结构
 
 ```
 arc-b65-llm-bench/
 ├── data/
-│   ├── summary.json       # 单一真相来源（61 条，updated_at 2026-12-26）
+│   ├── summary.json       # 单一真相来源（63 条，updated_at 2026-12-27）
 │   └── README.md          # summary.json 更新流程
 ├── docs/
 │   ├── index.html         # GitHub Pages 看板入口
@@ -106,7 +106,7 @@ harness 只依赖 Python 3 标准库；不内置任何端点、密钥或本机�
 3. 并发维度基本空白：几乎全部为 C1，仅 12-05 一行记录过 16 流总吞吐 931 tok/s。
 4. 质量评测、视觉输入、Tier B/C 完整矩阵（n=5、18 格）尚未跑过。
 5. `fixtures/corpus` 为冻结的模板生成技术文本（4 个文件，各约 276 KB，去重后约一半行唯一），用于长 prompt 填充，不是真实外部语料。**Tier B 待办**：替换为真实开源文本切片，避免 speculative decoding 接受率虚高。
-6. 2026-12-17 之后的多轮结果已按台账格式记入 [`LEDGER.md`](docs/notes/LEDGER.md)（WIN-006 起）；截至 2026-12-26 有 11 个 run 目录的原始数据随仓库发布，其余标注 `archived (not in repo)`。
+6. 2026-12-17 之后的多轮结果已按台账格式记入 [`LEDGER.md`](docs/notes/LEDGER.md)（WIN-006 起）；截至 2026-12-27 有 13 个 run 目录的原始数据随仓库发布，其余标注 `archived (not in repo)`。
 
 ## License
 

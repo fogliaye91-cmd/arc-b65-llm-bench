@@ -15,7 +15,7 @@ Local LLM inference benchmark records on a dual Intel Arc Pro B65 workstation: t
 | Host | AMD EPYC 7302 16-Core / 123.5 GiB RAM |
 | Default topology | TP2 (two-card tensor parallel) |
 
-## Current Best per Model (as of 2026-12-26)
+## Current Best per Model (as of 2026-12-27)
 
 One row per model: the highest `decode_tps` among dual-card (`gpu_count == 2`) entries in [`data/summary.json`](data/summary.json), the single source of truth. All figures are Tier A self-reference, C1 single request, client monotonic clock, post-first tokSOut.
 
@@ -28,21 +28,21 @@ One row per model: the highest `decode_tps` among dual-card (`gpu_count == 2`) e
 | **muse-glimmer-1.5-30b** | W4-g32 + QAT g256 (KV int4) | B-Line `v1.5.1` (TP2, DBlaze-P7) | 229.6 | 3175 `@18.4K` | 2026-12-24 |
 | **nemochonk-nano-95b-a7b** | MXFP4 experts + Q8_0 dense (KV int4) | B-Line `v1.4.4` (TP2, DBlaze-2 V2, zero-flag default) | 179.4 | — | 2026-12-22 |
 | **nemochonk-mistral** | MXFP4 experts + FP8 dense (KV FP8) | xe-serve `v0.19.0` (TP2, mtp-k 3) | 136.88 | 4754 `@18.8K` | 2026-12-23 |
-| **hy4.1-flash (DERISKED)** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + DERISKED 50-tensor overlay (KV int4) | B-Line `v1.5.7` (TP2, DBlaze-V3 cut=0.05, GPU vision) | 119.88 | 872.92 `@18.6K` | 2026-12-26 |
+| **hy4.1-flash (DERISKED)** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn + DERISKED 50-tensor overlay (KV int4) | B-Line `v1.5.10` (TP2, DBlaze-V3 cut=0.05, GPU vision, 4 slots) | 130.28 | 1405.52 `@18.6K` | 2026-12-27 |
 | **nemochonk-mistral (agent)** | MXFP4 experts + FP8 dense (KV FP8) | xe-serve `v0.16.1` | 95.6 | — | 2026-12-19 |
-| **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn (KV int4) | B-Line `v1.5.6` (TP2, DBlaze-V3 cut=0.05, GPU vision) | 76.99 | 488.0 `@18.6K` | 2026-12-26 |
+| **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn (KV int4) | B-Line `v1.5.10` (TP2, DBlaze-V3 cut=0.05, GPU vision, 4 slots) | 134.73 | 1405.73 `@18.6K` | 2026-12-27 |
 | **deepseek-v4.1-flash-1214** | EXL3 2.25bpw (Engram FP8) | xe-serve `v0.16.0` | 33.94 | 1373 `@89.8K` | 2026-12-17 |
 
 Notes: `Prefill` shows tok/s `@` prompt tokens; `—` = not measured. `nemochonk-mistral (agent)` is a simulated serial agent workload, not a standard Tier A cell. The `qwen4-35b-a3b` 461.0 row is an older round whose server version was not captured; the latest versioned result is intel-arc-inference-server `v1.13.0` at 394.66 tok/s (2026-12-23). Best 1×B65 references: qwen4-35b-a3b 369.3 (xenithium-server `v0.2.0`), qwen4-35b-uncensored 349.1 (xenithium `v0.2.0`), qwen4-35b-a3b-exl3-4.17 214.01 (xe-serve `v0.19.0`), muse-glimmer-1.5-30b 113.85 (xe-serve `v0.19.0`).
 
-For the full 61-entry history and interactive filtering, open the [Live Dashboard](https://fogliaye91-cmd.github.io/arc-b65-llm-bench/) or read [`data/summary.json`](data/summary.json).
+For the full 63-entry history and interactive filtering, open the [Live Dashboard](https://fogliaye91-cmd.github.io/arc-b65-llm-bench/) or read [`data/summary.json`](data/summary.json).
 
 ## Repository Layout
 
 ```
 arc-b65-llm-bench/
 ├── data/
-│   ├── summary.json       # single source of truth (61 entries, updated_at 2026-12-26)
+│   ├── summary.json       # single source of truth (63 entries, updated_at 2026-12-27)
 │   └── README.md          # update workflow for summary.json
 ├── docs/
 │   ├── index.html         # GitHub Pages dashboard entry
@@ -106,7 +106,7 @@ The harness depends only on the Python 3 standard library; no endpoints, keys or
 3. Concurrency is largely unmeasured: almost all rows are C1; only a 12-05 row records a 16-stream aggregate (931 tok/s).
 4. Quality evaluation, vision input and the full Tier B/C matrix (n=5, 18 cells) have not been run yet.
 5. `fixtures/corpus` is frozen template-generated text (4 files, ~276 KB each, about half the lines unique after dedup) used to fill long prompts; it is not real external corpus. **Tier B TODO**: replace with real open-source text slices to avoid inflated speculative-decoding acceptance.
-6. Since 2026-12-17 rounds are recorded in [`LEDGER.md`](docs/notes/LEDGER.md) (WIN-006 onward); 11 run directories ship raw data in `results/` as of 2026-12-26, the rest are marked `archived (not in repo)`.
+6. Since 2026-12-17 rounds are recorded in [`LEDGER.md`](docs/notes/LEDGER.md) (WIN-006 onward); 13 run directories ship raw data in `results/` as of 2026-12-27, the rest are marked `archived (not in repo)`.
 
 ## License
 
