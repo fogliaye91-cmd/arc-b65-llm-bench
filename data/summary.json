@@ -4,6 +4,22 @@
   "zh": [
     {
       "date": "2026-12-27",
+      "model": "qwen4-35b-a3b",
+      "tag": "★",
+      "quant": "W4A16 (AutoRound int4 g128, KV int8-v4)",
+      "gpu_count": 2,
+      "engine": "B-Line",
+      "version": "v1.5.10 (TP2, DBlaze-V4, 16 slots, PLE resident)",
+      "decode_tps": 417.67,
+      "prefill_tps": 7758.6,
+      "prefill_ctx": 18931,
+      "max_tested_ctx": "1M / 90K 实测",
+      "ttft_short_ms": 33,
+      "ttft_detail": "0.033s(77) / 2.44s(19K) / 11.36s(90K)",
+      "notes": "bench 测速（Tier A 4 格，reasoning 格 post-first；code 253.59；quality 9/10·10/10；sanity 12/12；status partial，parity unmeasured；DBlaze-V4 草稿器）"
+    },
+    {
+      "date": "2026-12-27",
       "model": "hy4.1-flash (DERISKED)",
       "tag": "★",
       "quant": "IQ2_XXS gu / IQ2_S+IQ2_XXS dn + DERISKED 50-tensor overlay (KV int4)",
@@ -1014,6 +1030,22 @@
   "en": [
     {
       "date": "2026-12-27",
+      "model": "qwen4-35b-a3b",
+      "tag": "★",
+      "quant": "W4A16 (AutoRound int4 g128, KV int8-v4)",
+      "gpu_count": 2,
+      "engine": "B-Line",
+      "version": "v1.5.10 (TP2, DBlaze-V4, 16 slots, PLE resident)",
+      "decode_tps": 417.67,
+      "prefill_tps": 7758.6,
+      "prefill_ctx": 18931,
+      "max_tested_ctx": "1M / 90K tested",
+      "ttft_short_ms": 33,
+      "ttft_detail": "0.033s(77) / 2.44s(19K) / 11.36s(90K)",
+      "notes": "bench (Tier A 4 cells, reasoning cell post-first; code 253.59; quality 9/10·10/10; sanity 12/12; status partial, parity unmeasured; DBlaze-V4 drafter)"
+    },
+    {
+      "date": "2026-12-27",
       "model": "hy4.1-flash (DERISKED)",
       "tag": "★",
       "quant": "IQ2_XXS gu / IQ2_S+IQ2_XXS dn + DERISKED 50-tensor overlay (KV int4)",
@@ -2022,6 +2054,10 @@
     }
   ],
   "translations_en": [
+    [
+      "bench 测速（Tier A 4 格，reasoning 格 post-first；code 253.59；quality 9/10·10/10；sanity 12/12；status partial，parity unmeasured；DBlaze-V4 草稿器）",
+      "bench (Tier A 4 cells, reasoning cell post-first; code 253.59; quality 9/10·10/10; sanity 12/12; status partial, parity unmeasured; DBlaze-V4 drafter)"
+    ],
     [
       "bench 测速（Tier A 4 格，reasoning 格 post-first；code 84.18；quality 10/10·10/10；sanity 12/12；status partial，parity unmeasured；DERISKED 权重）",
       "bench (Tier A 4 cells, reasoning cell post-first; code 84.18; quality 10/10·10/10; sanity 12/12; status partial, parity unmeasured; DERISKED weights)"

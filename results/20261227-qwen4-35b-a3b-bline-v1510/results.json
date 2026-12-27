@@ -1,0 +1,418 @@
+{
+ "schema": 1,
+ "tool": "xenithium-bench.py (bench-a.sh)",
+ "protocol": "xenithium-standard-v1",
+ "model": "qwen4-35b-a3b",
+ "tier": "A",
+ "status": "partial",
+ "status_reason": "parity on-arm only (--parity-restart not used); spec_parity unmeasured",
+ "sampling": "speed: server default; quality/parity/sanity: greedy temperature=0",
+ "timing_source": "client monotonic, streaming SSE, usage from include_usage",
+ "suites": {
+  "speed": {
+   "suite": "speed",
+   "tier": "A",
+   "n": 3,
+   "cache_state": "cold per measured run (unique entropy prefix)",
+   "cells": {
+    "p0_code_g1024": {
+     "cell": "p0_code_g1024",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 0.0313,
+      "e2e_s": 4.0653,
+      "post_first_rate": 253.59,
+      "cold_input_rate": 1634.62,
+      "tpot_s": 0.0039,
+      "prompt_tokens": 51,
+      "completion_tokens": 1024
+     },
+     "runs": [
+      {
+       "ttft_s": 0.0318,
+       "e2e_s": 3.6767,
+       "prompt_tokens": 51,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 280.67,
+       "tpot_s": 0.00356,
+       "cold_input_rate": 1603.77,
+       "sha256": "4c793549fe9a53b0",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0313,
+       "e2e_s": 4.0653,
+       "prompt_tokens": 52,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 253.59,
+       "tpot_s": 0.00394,
+       "cold_input_rate": 1661.34,
+       "sha256": "11b84ad30cff9fd9",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0312,
+       "e2e_s": 4.1893,
+       "prompt_tokens": 51,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 246.03,
+       "tpot_s": 0.00406,
+       "cold_input_rate": 1634.62,
+       "sha256": "cabea4768cebf6cb",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p0_reasoning_g1024": {
+     "cell": "p0_reasoning_g1024",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 0.033,
+      "e2e_s": 1.9892,
+      "post_first_rate": 417.67,
+      "cold_input_rate": 2319.28,
+      "tpot_s": 0.0024,
+      "prompt_tokens": 77,
+      "completion_tokens": 818
+     },
+     "runs": [
+      {
+       "ttft_s": 0.033,
+       "e2e_s": 1.9892,
+       "prompt_tokens": 77,
+       "completion_tokens": 818,
+       "finish_reason": "stop",
+       "post_first_rate": 417.67,
+       "tpot_s": 0.00239,
+       "cold_input_rate": 2333.33,
+       "sha256": "767218ecb1ab4cf5",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0328,
+       "e2e_s": 1.6085,
+       "prompt_tokens": 76,
+       "completion_tokens": 689,
+       "finish_reason": "stop",
+       "post_first_rate": 436.63,
+       "tpot_s": 0.00229,
+       "cold_input_rate": 2317.07,
+       "sha256": "3894abbf5d14944e",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0332,
+       "e2e_s": 2.1235,
+       "prompt_tokens": 77,
+       "completion_tokens": 848,
+       "finish_reason": "stop",
+       "post_first_rate": 405.2,
+       "tpot_s": 0.00247,
+       "cold_input_rate": 2319.28,
+       "sha256": "8649b70b1c6bfe31",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p27000_summarize_g512": {
+     "cell": "p27000_summarize_g512",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 2.44,
+      "e2e_s": 4.387,
+      "post_first_rate": 262.97,
+      "cold_input_rate": 7758.61,
+      "tpot_s": 0.0038,
+      "prompt_tokens": 18931,
+      "completion_tokens": 512
+     },
+     "runs": [
+      {
+       "ttft_s": 2.44,
+       "e2e_s": 4.3922,
+       "prompt_tokens": 18931,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 261.74,
+       "tpot_s": 0.00382,
+       "cold_input_rate": 7758.61,
+       "sha256": "516cd47d270994af",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 2.4438,
+       "e2e_s": 4.387,
+       "prompt_tokens": 18930,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 262.97,
+       "tpot_s": 0.0038,
+       "cold_input_rate": 7746.13,
+       "sha256": "e300d399c33ac406",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 2.3295,
+       "e2e_s": 4.2116,
+       "prompt_tokens": 18932,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 271.51,
+       "tpot_s": 0.00368,
+       "cold_input_rate": 8127.07,
+       "sha256": "5f612d4c5653a5a3",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p131071_summarize_g512": {
+     "cell": "p131071_summarize_g512",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 11.3554,
+      "e2e_s": 13.4922,
+      "post_first_rate": 241.9,
+      "cold_input_rate": 8063.74,
+      "tpot_s": 0.0041,
+      "prompt_tokens": 91567,
+      "completion_tokens": 512
+     },
+     "runs": [
+      {
+       "ttft_s": 11.3799,
+       "e2e_s": 13.4922,
+       "prompt_tokens": 91567,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 241.9,
+       "tpot_s": 0.00413,
+       "cold_input_rate": 8046.38,
+       "sha256": "21abc4f31f7f2a0d",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 11.3554,
+       "e2e_s": 13.6849,
+       "prompt_tokens": 91567,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 219.37,
+       "tpot_s": 0.00456,
+       "cold_input_rate": 8063.74,
+       "sha256": "a4717d1b1ae50d10",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 11.2801,
+       "e2e_s": 13.243,
+       "prompt_tokens": 91567,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 260.33,
+       "tpot_s": 0.00384,
+       "cold_input_rate": 8117.57,
+       "sha256": "64e078bd611095af",
+       "run": 3,
+       "short": false
+      }
+     ]
+    }
+   }
+  },
+  "sanity": {
+   "suite": "sanity",
+   "tier": "A",
+   "n": 1,
+   "cells": {
+    "sanity": {
+     "items": [
+      {
+       "id": "I1",
+       "category": "instruction",
+       "passed": true
+      },
+      {
+       "id": "I2",
+       "category": "instruction",
+       "passed": true
+      },
+      {
+       "id": "I3",
+       "category": "instruction",
+       "passed": true
+      },
+      {
+       "id": "I4",
+       "category": "instruction",
+       "passed": true
+      },
+      {
+       "id": "R1",
+       "category": "retrieval",
+       "passed": true
+      },
+      {
+       "id": "R2",
+       "category": "retrieval",
+       "passed": true
+      },
+      {
+       "id": "R3",
+       "category": "retrieval",
+       "passed": true
+      },
+      {
+       "id": "R4",
+       "category": "retrieval",
+       "passed": true
+      },
+      {
+       "id": "T1",
+       "category": "tool_call",
+       "passed": true
+      },
+      {
+       "id": "T2",
+       "category": "tool_call",
+       "passed": true
+      },
+      {
+       "id": "T3",
+       "category": "tool_call",
+       "passed": true
+      },
+      {
+       "id": "T4",
+       "category": "tool_call",
+       "passed": true
+      }
+     ],
+     "passed": 12,
+     "total": 12,
+     "categories": {
+      "instruction": {
+       "passed": 4,
+       "total": 4
+      },
+      "retrieval": {
+       "passed": 4,
+       "total": 4
+      },
+      "tool_call": {
+       "passed": 4,
+       "total": 4
+      }
+     },
+     "note": "denominator is 12; skipped/failed count in denominator"
+    }
+   }
+  },
+  "quality": {
+   "suite": "quality",
+   "tier": "A",
+   "n": 3,
+   "cells": {
+    "battery": {
+     "items": [
+      {
+       "item": "arithmetic",
+       "expected": "3973",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "3973"
+      },
+      {
+       "item": "average-speed",
+       "expected": "48",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "48"
+      },
+      {
+       "item": "logic",
+       "expected": "no",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "No"
+      },
+      {
+       "item": "json",
+       "expected": "{\"answer\":42}",
+       "passed_strict": false,
+       "passed_semantic": true,
+       "answer": "{\"answer\": 42}"
+      },
+      {
+       "item": "python",
+       "expected": "[1, 3, 5]",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "[1, 3, 5]"
+      },
+      {
+       "item": "capital",
+       "expected": "canberra",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "Canberra"
+      },
+      {
+       "item": "sort",
+       "expected": "41, 23, 9, 7, 5",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "41, 23, 9, 7, 5"
+      },
+      {
+       "item": "math2",
+       "expected": "60",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "60"
+      },
+      {
+       "item": "count",
+       "expected": "10",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "10"
+      },
+      {
+       "item": "negation",
+       "expected": "yes",
+       "passed_strict": true,
+       "passed_semantic": true,
+       "answer": "Yes"
+      }
+     ],
+     "pass_strict": 9,
+     "pass_semantic": 10,
+     "total": 10,
+     "note": "both scoring levels reported per standard §5.2"
+    }
+   }
+  }
+ }
+}
