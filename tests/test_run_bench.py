@@ -964,5 +964,351 @@ class TestCliCredentialAndCleartextHttpGuard(unittest.TestCase):
                 self.assertEqual(len(srv.requests), 0)
 
 
+class _KeepAliveMockServer:
+    """HTTP/1.1 keep-alive mock server that tracks accepted TCP connections and headers."""
+
+    def __init__(self, handler_fn):
+        self.handler_fn = handler_fn
+        self.requests = []
+        self.connection_headers = []
+        self.tcp_connections = 0
+        self._lock = threading.Lock()
+        outer = self
+
+        class _CountingServer(http.server.ThreadingHTTPServer):
+            daemon_threads = True
+            allow_reuse_address = True
+
+            def get_request(self):
+                conn, addr = super().get_request()
+                with outer._lock:
+                    outer.tcp_connections += 1
+                return conn, addr
+
+        class _Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+            disable_nagle_algorithm = True
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(length) if length else b""
+                body = json.loads(raw.decode("utf-8")) if raw else {}
+                with outer._lock:
+                    outer.requests.append((self.path, body))
+                    outer.connection_headers.append(self.headers.get("Connection"))
+                    req_num = len(outer.requests)
+                result = outer.handler_fn(req_num, self.path, body, self)
+                if result is None:
+                    # Handler wrote raw response or closed connection manually.
+                    return
+                status, content_type, data, extra_headers = result
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(data)))
+                close_after = False
+                for k, v in (extra_headers or {}).items():
+                    self.send_header(k, v)
+                    if k.lower() == "connection" and "close" in v.lower():
+                        close_after = True
+                if not close_after:
+                    self.send_header("Connection", "keep-alive")
+                self.end_headers()
+                if data:
+                    self.wfile.write(data)
+                self.wfile.flush()
+                if close_after:
+                    self.close_connection = True
+
+            def log_message(self, fmt, *args):
+                pass
+
+        self._server = _CountingServer(("127.0.0.1", 0), _Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_address[1]}/v1"
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+
+    def __enter__(self):
+        self._thread.start()
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self._server.shutdown()
+        self._server.server_close()
+        self._thread.join(timeout=5)
+
+
+class TestHttpSessionKeepAlive(unittest.TestCase):
+    def test_keep_alive_tier_a_and_tier_b_single_tcp_connection_and_nodelay(self):
+        def _handler(req_num, path, body, handler):
+            if body.get("stream"):
+                return 200, "text/event-stream", _sse_response(["tok1", " tok2"], 32, 8), {}
+            return 200, "application/json", json.dumps(
+                {"choices": [{"message": {"content": "ok"}}]}
+            ).encode("utf-8"), {}
+
+        for label, n_stream, n_json in (("tier_a", 16, 42), ("tier_b", 108, 72)):
+            with self.subTest(tier=label):
+                with _KeepAliveMockServer(_handler) as srv:
+                    with run_bench.HttpSession() as sess:
+                        first_stream = run_bench.stream_chat(
+                            srv.url + "/chat/completions",
+                            {"model": "m", "messages": [{"role": "user", "content": "hi"}]},
+                            "",
+                            retries=0,
+                            session=sess,
+                        )
+                        self.assertGreaterEqual(first_stream["connect_s"], 0.0)
+                        self.assertIsNotNone(sess.sock)
+                        nodelay = sess.sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY)
+                        self.assertNotEqual(nodelay, 0)
+
+                        # Remaining stream requests reuse the same socket
+                        for _ in range(n_stream - 1):
+                            res = run_bench.stream_chat(
+                                srv.url + "/chat/completions",
+                                {"model": "m", "messages": [{"role": "user", "content": "hi"}]},
+                                "",
+                                retries=0,
+                                session=sess,
+                            )
+                            self.assertEqual(res["connect_s"], 0.0)
+                            row = run_bench.timings(res)
+                            self.assertIn("connect_s", row)
+                            self.assertEqual(row["connect_s"], 0.0)
+
+                        # JSON requests also reuse the same socket
+                        for _ in range(n_json):
+                            jres = run_bench.http_json(
+                                srv.url + "/chat/completions",
+                                {"model": "m", "messages": [{"role": "user", "content": "hi"}]},
+                                "",
+                                retries=0,
+                                session=sess,
+                            )
+                            self.assertEqual(jres["choices"][0]["message"]["content"], "ok")
+
+                    self.assertEqual(len(srv.requests), n_stream + n_json)
+                    self.assertEqual(srv.tcp_connections, 1)
+                    self.assertTrue(
+                        all((h or "").lower() == "keep-alive" for h in srv.connection_headers)
+                    )
+
+    def test_stale_keep_alive_socket_recovers_once_for_http_json_and_stream_chat(self):
+        # Server responds with Connection: keep-alive on request 1, then immediately
+        # closes the server-side socket so the client's cached socket is stale for request 2.
+        def _handler(req_num, path, body, handler):
+            if body.get("stream"):
+                payload = _sse_response(["hello", " world"], 16, 4)
+                ctype = "text/event-stream"
+            else:
+                payload = json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode("utf-8")
+                ctype = "application/json"
+            handler.send_response(200)
+            handler.send_header("Content-Type", ctype)
+            handler.send_header("Content-Length", str(len(payload)))
+            handler.send_header("Connection", "keep-alive")
+            handler.end_headers()
+            handler.wfile.write(payload)
+            handler.wfile.flush()
+            if req_num == 1:
+                # Close idle socket server-side without telling client via Connection: close
+                handler.close_connection = True
+            return None
+
+        # Test http_json stale socket recovery with retries=0
+        with _KeepAliveMockServer(_handler) as srv:
+            with run_bench.HttpSession() as sess:
+                r1 = run_bench.http_json(
+                    srv.url + "/chat/completions", {"model": "m"}, "", retries=0, session=sess
+                )
+                self.assertEqual(r1["choices"][0]["message"]["content"], "ok")
+                r2 = run_bench.http_json(
+                    srv.url + "/chat/completions", {"model": "m"}, "", retries=0, session=sess
+                )
+                self.assertEqual(r2["choices"][0]["message"]["content"], "ok")
+            self.assertEqual(srv.tcp_connections, 2)
+
+        # Test stream_chat stale socket recovery with retries=0
+        with _KeepAliveMockServer(_handler) as srv:
+            with run_bench.HttpSession() as sess:
+                s1 = run_bench.stream_chat(
+                    srv.url + "/chat/completions", {"model": "m"}, "", retries=0, session=sess
+                )
+                self.assertEqual(s1["text"], "hello world")
+                s2 = run_bench.stream_chat(
+                    srv.url + "/chat/completions", {"model": "m"}, "", retries=0, session=sess
+                )
+                self.assertEqual(s2["text"], "hello world")
+            self.assertEqual(srv.tcp_connections, 2)
+
+    def test_server_connection_close_header_closes_and_reconnects_cleanly(self):
+        def _handler(req_num, path, body, handler):
+            extra = {"Connection": "close"} if req_num == 1 else {}
+            return 200, "application/json", json.dumps(
+                {"choices": [{"message": {"content": f"resp-{req_num}"}}]}
+            ).encode("utf-8"), extra
+
+        with _KeepAliveMockServer(_handler) as srv:
+            with run_bench.HttpSession() as sess:
+                r1 = run_bench.http_json(
+                    srv.url + "/chat/completions", {"model": "m"}, "", retries=0, session=sess
+                )
+                self.assertEqual(r1["choices"][0]["message"]["content"], "resp-1")
+                self.assertIsNone(sess.sock)
+                r2 = run_bench.http_json(
+                    srv.url + "/chat/completions", {"model": "m"}, "", retries=0, session=sess
+                )
+                self.assertEqual(r2["choices"][0]["message"]["content"], "resp-2")
+                self.assertIsNotNone(sess.sock)
+            self.assertEqual(srv.tcp_connections, 2)
+
+    def test_http_500_raises_immediately_without_retrying(self):
+        def _handler(req_num, path, body, handler):
+            return 500, "application/json", b'{"error":"internal"}', {}
+
+        with _KeepAliveMockServer(_handler) as srv:
+            with mock.patch("time.sleep") as mock_sleep:
+                with run_bench.HttpSession() as sess:
+                    with self.assertRaises(urllib.error.HTTPError) as ctx1:
+                        run_bench.http_json(
+                            srv.url + "/chat/completions", {"model": "m"}, "", session=sess
+                        )
+                    self.assertEqual(ctx1.exception.code, 500)
+                    with self.assertRaises(urllib.error.HTTPError) as ctx2:
+                        run_bench.stream_chat(
+                            srv.url + "/chat/completions", {"model": "m"}, "", session=sess
+                        )
+                    self.assertEqual(ctx2.exception.code, 500)
+            self.assertEqual(len(srv.requests), 2)
+            mock_sleep.assert_not_called()
+
+    def test_mid_stream_disconnect_raises_immediately_without_retrying(self):
+        def _handler(req_num, path, body, handler):
+            partial = b'data: {"choices":[{"delta":{"content":"hi"},"finish_reason":null}]}\n\n'
+            handler.send_response(200)
+            handler.send_header("Content-Type", "text/event-stream")
+            handler.send_header("Content-Length", str(len(partial) + 500))
+            handler.send_header("Connection", "keep-alive")
+            handler.end_headers()
+            handler.wfile.write(partial)
+            handler.wfile.flush()
+            # Abruptly close socket mid-stream without sending remaining bytes or [DONE]
+            handler.close_connection = True
+            return None
+
+        with _KeepAliveMockServer(_handler) as srv:
+            with mock.patch("time.sleep") as mock_sleep:
+                with run_bench.HttpSession() as sess:
+                    with self.assertRaises(run_bench.MidStreamError):
+                        run_bench.stream_chat(
+                            srv.url + "/chat/completions",
+                            {"model": "m"},
+                            "",
+                            retries=2,
+                            retry_backoff=0.01,
+                            session=sess,
+                        )
+                    self.assertIsNone(sess.sock)
+            self.assertEqual(len(srv.requests), 1)
+            mock_sleep.assert_not_called()
+
+    def test_https_url_selects_https_connection(self):
+        fake_sock = mock.MagicMock()
+        fake_resp = mock.MagicMock()
+        fake_resp.status = 200
+        fake_resp.reason = "OK"
+        fake_resp.will_close = False
+        fake_resp.getheader.return_value = "keep-alive"
+        fake_resp.read.return_value = b'{"ok": true}'
+
+        fake_conn = mock.MagicMock()
+        fake_conn.sock = fake_sock
+        fake_conn.getresponse.return_value = fake_resp
+
+        with mock.patch("http.client.HTTPSConnection", return_value=fake_conn) as mock_https:
+            with run_bench.HttpSession() as sess:
+                res = run_bench.http_json(
+                    "https://api.example.com/v1/chat/completions",
+                    {"model": "m"},
+                    "secret-key",
+                    retries=0,
+                    session=sess,
+                )
+            self.assertEqual(res, {"ok": True})
+            mock_https.assert_called_once()
+            args, kwargs = mock_https.call_args
+            self.assertEqual(args[:2], ("api.example.com", 443))
+            fake_conn.connect.assert_called_once()
+            fake_sock.setsockopt.assert_called_once_with(
+                socket.IPPROTO_TCP, socket.TCP_NODELAY, 1
+            )
+            fake_conn.close.assert_called_once()
+
+    def test_full_mock_tier_a_all_suites_and_compile_report(self):
+        def _handler(req_num, path, body, handler):
+            if body.get("stream"):
+                return 200, "text/event-stream", _sse_response(
+                    ["first", " second", " third"], prompt_tokens=128, completion_tokens=16
+                ), {}
+            if body.get("tools"):
+                fn = body["tools"][0]["function"]["name"]
+                resp_obj = {
+                    "choices": [{
+                        "message": {
+                            "content": None,
+                            "tool_calls": [{
+                                "function": {"name": fn, "arguments": "{}"}
+                            }],
+                        }
+                    }]
+                }
+            else:
+                resp_obj = {"choices": [{"message": {"content": "42"}}]}
+            return 200, "application/json", json.dumps(resp_obj).encode("utf-8"), {}
+
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "tier_a_run"
+            with _KeepAliveMockServer(_handler) as srv:
+                for suite, extra in (
+                    ("speed", ["--tier", "A", "--n", "3"]),
+                    ("sanity", []),
+                    ("quality", []),
+                    ("parity", ["--parity-items", "20"]),
+                ):
+                    before_conns = srv.tcp_connections
+                    stdout_buf = io.StringIO()
+                    stderr_buf = io.StringIO()
+                    with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+                        rc = run_bench.main([
+                            "--url", srv.url,
+                            "--model", "mock-model",
+                            "--suite", suite,
+                            "--retries", "0",
+                            "--out", str(out_dir),
+                            *extra,
+                        ])
+                    self.assertEqual(rc, 0, f"suite {suite} failed: {stderr_buf.getvalue()}")
+                    self.assertEqual(
+                        srv.tcp_connections - before_conns, 1,
+                        f"suite {suite} should open exactly 1 TCP connection",
+                    )
+                self.assertEqual(len(srv.requests), 58)
+
+            data = json.loads((out_dir / "results.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(data["suites"].keys()), {"speed", "sanity", "quality", "parity"})
+            speed_cells = data["suites"]["speed"]["cells"]
+            self.assertEqual(len(speed_cells), 4)
+            for cell in speed_cells.values():
+                self.assertEqual(cell["n_valid"], 3)
+                for row in cell["runs"]:
+                    for col in ("ttft_s", "e2e_s", "post_first_rate", "tpot_s", "cold_input_rate", "connect_s"):
+                        self.assertIn(col, row)
+
+            text, row, compact = compile_report.render(out_dir)
+            self.assertIn("p0_code_g1024", text)
+            self.assertIn("p131071_summarize_g512", text)
+            self.assertEqual(row["模型名称"], "mock-model")
+            self.assertEqual(compact["模型"], "mock-model")
+
+
 if __name__ == "__main__":
     unittest.main()
