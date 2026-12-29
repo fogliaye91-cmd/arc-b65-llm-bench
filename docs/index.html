@@ -1082,7 +1082,7 @@
       return d === "简单" ? "Easy" : d === "普通" ? "Medium" : d === "困难" ? "Hard" : d;
     }
 
-    function applyLang() {
+    function applyLang({ render = true } = {}) {
       document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
       document.title = LANG === "zh" ? "arc-b65-llm-bench · 交互式基准测试看板" : "arc-b65-llm-bench · Interactive Benchmark Dashboard";
       document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
@@ -1092,9 +1092,12 @@
       document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
       const rule = document.getElementById("promptRule");
       if (rule) rule.textContent = LANG === "zh" ? (PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
-      updateAll();
-      renderPromptList();
-      if (pState.current) renderPromptDetail();
+      if (!render) return;
+      updateAll({ includeLineChart: true });
+      if (pState.initialized) {
+        renderPromptList();
+        if (pState.current) renderPromptDetail();
+      }
     }
 
     function initLang() {
@@ -1123,12 +1126,14 @@
 
     let barCharts = [];
     let lineChart = null;
+    let searchDebounceTimer = null;
+    const SEARCH_DEBOUNCE_MS = 180;
 
     function getActivePalette() {
       return PALETTES.find(p => p.id === state.paletteId) || PALETTES[3];
     }
 
-    function applyPalette(id) {
+    function applyPalette(id, { render = true } = {}) {
       state.paletteId = id;
       localStorage.setItem("b65_palette", id);
       const p = getActivePalette();
@@ -1149,7 +1154,7 @@
       document.querySelectorAll(".palette-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.id === id);
       });
-      renderCharts();
+      if (render) renderCharts();
     }
 
     function hexToRgba(hex, alpha) {
@@ -1214,18 +1219,27 @@
 
       document.querySelectorAll("#metricToggle .seg-btn").forEach(btn => {
         btn.addEventListener("click", () => {
+          if (state.metric === btn.dataset.metric) return;
           document.querySelectorAll("#metricToggle .seg-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           state.metric = btn.dataset.metric;
-          renderCharts();
+          renderBarChart();
         });
       });
 
+      const searchInput = document.getElementById("searchInput");
       modelSelect.addEventListener("change", e => { state.model = e.target.value; updateAll(); });
       engineSelect.addEventListener("change", e => { state.engine = e.target.value; updateAll(); });
       trendSelect.addEventListener("change", e => { state.trendModel = e.target.value; renderLineChart(); });
       document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll(); });
-      document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); updateAll(); });
+      searchInput.addEventListener("input", e => {
+        state.search = e.target.value.trim().toLowerCase();
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => {
+          searchDebounceTimer = null;
+          updateAll();
+        }, SEARCH_DEBOUNCE_MS);
+      });
 
       document.querySelectorAll("thead th[data-sort]").forEach(th => {
         th.addEventListener("click", () => {
@@ -1241,6 +1255,7 @@
       });
 
       document.getElementById("exportJsonBtn").addEventListener("click", () => {
+        state.search = searchInput.value.trim().toLowerCase();
         const rows = getFilteredData();
         const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob);
@@ -1315,11 +1330,11 @@
       }
     }
 
-    function renderBarChart() {
+    function renderBarChart(filteredRows = getFilteredData()) {
       const p = getActivePalette();
       const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
       const metricLabel = state.metric === "decode" ? "Decode (tok/s)" : "Prefill (tok/s)";
-      const rows = getFilteredData().filter(r => r[metricKey] !== null);
+      const rows = filteredRows.filter(r => r[metricKey] !== null);
       const container = document.getElementById("modelCharts");
 
       barCharts.forEach(c => c.destroy());
@@ -1468,13 +1483,13 @@
       });
     }
 
-    function renderCharts() {
-      renderBarChart();
+    function renderCharts(filteredRows = getFilteredData()) {
+      renderBarChart(filteredRows);
       renderLineChart();
     }
 
-    function renderTable() {
-      const rows = getFilteredData();
+    function renderTable(filteredRows = getFilteredData()) {
+      const rows = [...filteredRows];
       const key = state.sortKey;
       const dir = state.sortDir === "asc" ? 1 : -1;
 
@@ -1521,21 +1536,21 @@
       }).join("");
     }
 
-    function updateAll() {
+    function updateAll({ includeLineChart = false } = {}) {
+      if (searchDebounceTimer) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+      }
       const rows = getFilteredData();
       updateKPIs(rows);
-      renderCharts();
-      renderTable();
+      renderBarChart(rows);
+      if (includeLineChart) renderLineChart();
+      renderTable(rows);
     }
-
-    initPaletteBar();
-    initFilters();
-    applyPalette(state.paletteId);
-    updateAll();
 
     // ===== 微缩场景题库 =====
     const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
-    let pState = { diff: "all", q: "", current: null, activePage: "bench" };
+    let pState = { diff: "all", q: "", current: null, activePage: "bench", initialized: false };
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
     function promptToast(msg) {
@@ -1628,6 +1643,17 @@
       promptToast(ok ? t("copiedToast", `${p.no} ${p.title}`) : t("copyFail"));
     }
 
+    function ensurePromptsRendered() {
+      if (pState.initialized) return;
+      pState.initialized = true;
+      if (PROMPTS.length) {
+        selectPrompt(PROMPTS[0].no, { copy: false });
+      } else {
+        renderPromptList();
+        renderPromptDetail();
+      }
+    }
+
     function initPromptPage() {
       document.getElementById("promptRule").textContent = PROMPT_DATA.tier_rule || "";
       document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
@@ -1657,6 +1683,7 @@
           pState.activePage = tab.dataset.page;
           document.getElementById("page-bench").hidden = pState.activePage !== "bench";
           document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
+          if (pState.activePage === "prompts") ensurePromptsRendered();
         }));
       document.addEventListener("keydown", e => {
         if (pState.activePage !== "prompts") return;
@@ -1665,12 +1692,15 @@
         if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1); }
         if (e.key.toLowerCase() === "c") { const p = PROMPTS.find(x => x.no === pState.current); if (p) copyPrompt(p); }
       });
-      renderPromptList();
-      if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
     }
+
+    initPaletteBar();
+    initFilters();
     initPromptPage();
     initLang();
-    applyLang();
+    applyPalette(state.paletteId, { render: false });
+    applyLang({ render: false });
+    updateAll({ includeLineChart: true });
   </script>
 </body>
 </html>
