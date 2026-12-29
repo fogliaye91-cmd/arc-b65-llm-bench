@@ -665,11 +665,11 @@
       </div>
 
       <div class="header-tools">
-        <div class="lang-switch" id="langSwitch" aria-label="Language">
+        <div class="lang-switch" id="langSwitch" role="group" aria-label="语言切换" data-i18n-aria="langAria">
           <button class="lang-btn" data-lang="zh">中文</button>
           <button class="lang-btn" data-lang="en">EN</button>
         </div>
-        <div class="palette-bar" id="paletteBar" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
+        <div class="palette-bar" id="paletteBar" role="group" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
       </div>
     </header>
 
@@ -704,7 +704,7 @@
 
     <section class="controls-card">
       <div class="control-group">
-        <div class="segmented" id="gpuFilter">
+        <div class="segmented" id="gpuFilter" role="group" aria-label="卡数筛选" data-i18n-aria="gpuFilterAria">
           <button class="seg-btn active" data-gpu="all" data-i18n="gpuAll">全部卡数</button>
           <button class="seg-btn" data-gpu="1" data-i18n="gpu1">1×B65 单卡</button>
           <button class="seg-btn" data-gpu="2" data-i18n="gpu2">2×B65 双卡</button>
@@ -735,7 +735,7 @@
             <h2 class="panel-title" data-i18n="barTitle">速度横评（按模型独立分图）</h2>
             <div class="panel-subtitle" data-i18n="barSub">每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本</div>
           </div>
-          <div class="segmented" id="metricToggle">
+          <div class="segmented" id="metricToggle" role="group" aria-label="图表指标切换" data-i18n-aria="metricToggleAria">
             <button class="seg-btn active" data-metric="decode">Decode (tok/s)</button>
             <button class="seg-btn" data-metric="prefill">Prefill (tok/s)</button>
           </div>
@@ -802,7 +802,7 @@
           <span class="prompt-rule" id="promptRule"></span>
         </div>
         <div class="prompt-toolbar">
-          <div class="segmented" id="diffFilter">
+          <div class="segmented" id="diffFilter" role="group" aria-label="难度筛选" data-i18n-aria="diffFilterAria">
             <button class="seg-btn active" data-diff="all" data-i18n="diffAll">全部</button>
             <button class="seg-btn" data-diff="简单" data-i18n="diffEasy">简单</button>
             <button class="seg-btn" data-diff="普通" data-i18n="diffMid">普通</button>
@@ -840,6 +840,7 @@
       {
         id: "01",
         name: "轻盈空灵",
+        nameEn: "Airy & Ethereal",
         primary: "#74C7F5",
         secondary: "#1A45B8",
         accent: "#FF6B9D",
@@ -855,6 +856,7 @@
       {
         id: "02",
         name: "深瞳精密",
+        nameEn: "Deep Precision",
         primary: "#0F524C",
         secondary: "#1E7E74",
         accent: "#FF5A1F",
@@ -870,6 +872,7 @@
       {
         id: "03",
         name: "复古鲜活",
+        nameEn: "Retro Vivid",
         primary: "#3EA358",
         secondary: "#1A47B8",
         accent: "#E4FA32",
@@ -885,6 +888,7 @@
       {
         id: "04",
         name: "极简冷峻",
+        nameEn: "Minimalist Cool",
         primary: "#D2E2EE",
         secondary: "#15294A",
         accent: "#FF2414",
@@ -900,6 +904,7 @@
       {
         id: "05",
         name: "硬核潮流",
+        nameEn: "Hardcore Trend",
         primary: "#CBF1E0",
         secondary: "#0E3B32",
         accent: "#7B3FF2",
@@ -915,6 +920,7 @@
       {
         id: "06",
         name: "炽热冷曜",
+        nameEn: "Blazing Obsidian",
         primary: "#FF5200",
         secondary: "#122347",
         accent: "#00D4FF",
@@ -930,6 +936,7 @@
       {
         id: "07",
         name: "清新明快",
+        nameEn: "Fresh & Crisp",
         primary: "#C9E2F6",
         secondary: "#038DEC",
         accent: "#F5A623",
@@ -949,8 +956,13 @@
     const I18N = {
       zh: {
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
+        langAria: "语言切换",
         paletteAria: "配色方案切换",
+        paletteBtnLabel: (id, name) => `配色 ${id}：${name}`,
         navAria: "页面切换",
+        gpuFilterAria: "卡数筛选",
+        metricToggleAria: "图表指标切换",
+        diffFilterAria: "难度筛选",
         tabBench: "基准看板",
         tabPrompts: "微缩场景题库",
         kpiMaxDecode: "当前筛选最高 Decode",
@@ -1003,8 +1015,13 @@
       },
       en: {
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
+        langAria: "Language",
         paletteAria: "Palette switcher",
+        paletteBtnLabel: (id, name) => `Palette ${id}: ${name}`,
         navAria: "Page tabs",
+        gpuFilterAria: "GPU count filter",
+        metricToggleAria: "Chart metric",
+        diffFilterAria: "Difficulty filter",
         tabBench: "Benchmark",
         tabPrompts: "Diorama Prompts",
         kpiMaxDecode: "Top Decode in filter",
@@ -1082,6 +1099,124 @@
       return d === "简单" ? "Easy" : d === "普通" ? "Medium" : d === "困难" ? "Hard" : d;
     }
 
+    let langToggleGroup = null;
+    let paletteToggleGroup = null;
+
+    function initTablist(containerOrSelector, {
+      tabSelector = '[data-page]',
+      getPanelId = tab => `page-${tab.dataset.page}`,
+      onChange = null
+    } = {}) {
+      const container = typeof containerOrSelector === "string"
+        ? document.querySelector(containerOrSelector)
+        : containerOrSelector;
+      if (!container) return { activate() {} };
+
+      container.setAttribute("role", "tablist");
+      const tabs = Array.from(container.querySelectorAll(tabSelector));
+      const panels = tabs.map((tab, idx) => {
+        const panelId = getPanelId(tab);
+        const tabId = tab.id || `tab-${tab.dataset.page || idx}`;
+        tab.id = tabId;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", panelId);
+        const panel = document.getElementById(panelId);
+        if (panel) {
+          panel.setAttribute("role", "tabpanel");
+          panel.setAttribute("aria-labelledby", tabId);
+        }
+        return panel;
+      });
+
+      function activate(targetTab, { focus = false } = {}) {
+        if (!targetTab) return;
+        tabs.forEach((tab, idx) => {
+          const isSelected = tab === targetTab;
+          tab.classList.toggle("active", isSelected);
+          tab.setAttribute("aria-selected", isSelected ? "true" : "false");
+          tab.setAttribute("tabindex", isSelected ? "0" : "-1");
+          if (panels[idx]) panels[idx].hidden = !isSelected;
+        });
+        if (onChange) onChange(targetTab);
+        if (focus) targetTab.focus();
+      }
+
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener("click", () => activate(tab));
+        tab.addEventListener("keydown", e => {
+          if (e.altKey || e.ctrlKey || e.metaKey) return;
+          let nextIdx = null;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = tabs.length - 1;
+          if (nextIdx === null) return;
+          e.preventDefault();
+          activate(tabs[nextIdx], { focus: true });
+        });
+      });
+
+      const initialTab = tabs.find(tab => tab.classList.contains("active")) || tabs[0];
+      if (initialTab) activate(initialTab);
+      return { activate };
+    }
+
+    function initToggleGroup(containerOrId, {
+      buttonSelector = "button",
+      ariaKey = null,
+      getValue = btn => btn.dataset.value,
+      initialValue = null,
+      onSelect = null
+    } = {}) {
+      const container = typeof containerOrId === "string"
+        ? document.getElementById(containerOrId)
+        : containerOrId;
+      if (!container) return { setActive() {}, getButtons() { return []; } };
+
+      container.setAttribute("role", "group");
+      if (ariaKey) {
+        container.dataset.i18nAria = ariaKey;
+        container.setAttribute("aria-label", t(ariaKey));
+      }
+
+      const getButtons = () => Array.from(container.querySelectorAll(buttonSelector));
+
+      function setActive(value) {
+        getButtons().forEach(btn => {
+          const isActive = getValue(btn) === value;
+          btn.classList.toggle("active", isActive);
+          btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+        });
+      }
+
+      getButtons().forEach(btn => {
+        btn.addEventListener("click", () => {
+          const val = getValue(btn);
+          setActive(val);
+          if (onSelect) onSelect(val, btn);
+        });
+      });
+
+      if (initialValue !== null) {
+        setActive(initialValue);
+      } else {
+        const activeBtn = getButtons().find(b => b.classList.contains("active")) || getButtons()[0];
+        if (activeBtn) setActive(getValue(activeBtn));
+      }
+
+      return { setActive, getButtons };
+    }
+
+    function updatePaletteLabels() {
+      document.querySelectorAll("#paletteBar .palette-btn").forEach(btn => {
+        const p = PALETTES.find(item => item.id === btn.dataset.id);
+        if (!p) return;
+        const localizedName = LANG === "en" ? (p.nameEn || p.name) : p.name;
+        btn.setAttribute("aria-label", t("paletteBtnLabel", p.id, localizedName));
+        btn.removeAttribute("title");
+      });
+    }
+
     function applyLang() {
       document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
       document.title = LANG === "zh" ? "arc-b65-llm-bench · 交互式基准测试看板" : "arc-b65-llm-bench · Interactive Benchmark Dashboard";
@@ -1089,7 +1224,8 @@
       document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
       document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
-      document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
+      if (langToggleGroup) langToggleGroup.setActive(LANG === "en" ? "en" : "zh");
+      updatePaletteLabels();
       const rule = document.getElementById("promptRule");
       if (rule) rule.textContent = LANG === "zh" ? (PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
       updateAll();
@@ -1098,13 +1234,17 @@
     }
 
     function initLang() {
-      document.querySelectorAll(".lang-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          if (btn.dataset.lang === LANG) return;
-          LANG = btn.dataset.lang;
+      langToggleGroup = initToggleGroup("langSwitch", {
+        buttonSelector: ".lang-btn",
+        ariaKey: "langAria",
+        getValue: btn => btn.dataset.lang,
+        initialValue: LANG === "en" ? "en" : "zh",
+        onSelect: val => {
+          if (val === LANG) return;
+          LANG = val;
           localStorage.setItem("b65_lang", LANG);
           applyLang();
-        });
+        }
       });
     }
 
@@ -1146,9 +1286,7 @@
       root.setProperty("--single-bar", p.singleBar);
       root.setProperty("--accent-soft", hexToRgba(p.accent, 0.16));
 
-      document.querySelectorAll(".palette-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.id === id);
-      });
+      if (paletteToggleGroup) paletteToggleGroup.setActive(p.id);
       renderCharts();
     }
 
@@ -1166,10 +1304,16 @@
         const btn = document.createElement("button");
         btn.className = "palette-btn";
         btn.dataset.id = p.id;
-        btn.title = `${p.id} ${p.name} (60% ${p.primary} / 30% ${p.secondary} / 10% ${p.accent})`;
-        btn.innerHTML = `<span class="swatches"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>`;
-        btn.addEventListener("click", () => applyPalette(p.id));
+        btn.innerHTML = `<span class="swatches" aria-hidden="true"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>`;
         bar.appendChild(btn);
+      });
+      updatePaletteLabels();
+      paletteToggleGroup = initToggleGroup(bar, {
+        buttonSelector: ".palette-btn",
+        ariaKey: "paletteAria",
+        getValue: btn => btn.dataset.id,
+        initialValue: getActivePalette().id,
+        onSelect: id => applyPalette(id)
       });
     }
 
@@ -1203,22 +1347,26 @@
         engineSelect.appendChild(opt);
       });
 
-      document.querySelectorAll("#gpuFilter .seg-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#gpuFilter .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          state.gpu = btn.dataset.gpu;
+      initToggleGroup("gpuFilter", {
+        buttonSelector: ".seg-btn",
+        ariaKey: "gpuFilterAria",
+        getValue: btn => btn.dataset.gpu,
+        initialValue: state.gpu,
+        onSelect: val => {
+          state.gpu = val;
           updateAll();
-        });
+        }
       });
 
-      document.querySelectorAll("#metricToggle .seg-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#metricToggle .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          state.metric = btn.dataset.metric;
+      initToggleGroup("metricToggle", {
+        buttonSelector: ".seg-btn",
+        ariaKey: "metricToggleAria",
+        getValue: btn => btn.dataset.metric,
+        initialValue: state.metric,
+        onSelect: val => {
+          state.metric = val;
           renderCharts();
-        });
+        }
       });
 
       modelSelect.addEventListener("change", e => { state.model = e.target.value; updateAll(); });
@@ -1630,17 +1778,20 @@
 
     function initPromptPage() {
       document.getElementById("promptRule").textContent = PROMPT_DATA.tier_rule || "";
-      document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#diffFilter .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
-          pState.diff = btn.dataset.diff;
+      initToggleGroup("diffFilter", {
+        buttonSelector: ".seg-btn",
+        ariaKey: "diffFilterAria",
+        getValue: btn => btn.dataset.diff,
+        initialValue: pState.diff,
+        onSelect: val => {
+          pState.diff = val;
           renderPromptList();
           if (!getFilteredPrompts().some(p => p.no === pState.current)) {
             const first = getFilteredPrompts()[0];
             if (first) selectPrompt(first.no, { copy: false });
           }
-        }));
+        }
+      });
       document.getElementById("promptSearch").addEventListener("input", e => {
         pState.q = e.target.value;
         renderPromptList();
@@ -1650,14 +1801,13 @@
         const url = URL.createObjectURL(blob), a = document.createElement("a");
         a.href = url; a.download = "diorama-prompts.json"; a.click(); URL.revokeObjectURL(url);
       });
-      document.querySelectorAll(".page-tab").forEach(tab =>
-        tab.addEventListener("click", () => {
-          document.querySelectorAll(".page-tab").forEach(t => t.classList.remove("active"));
-          tab.classList.add("active");
+      initTablist(".page-tabs", {
+        tabSelector: ".page-tab",
+        getPanelId: tab => `page-${tab.dataset.page}`,
+        onChange: tab => {
           pState.activePage = tab.dataset.page;
-          document.getElementById("page-bench").hidden = pState.activePage !== "bench";
-          document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
-        }));
+        }
+      });
       document.addEventListener("keydown", e => {
         if (pState.activePage !== "prompts") return;
         if (e.target.tagName === "INPUT") return;
