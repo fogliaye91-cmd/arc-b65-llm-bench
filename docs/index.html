@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'" />
   <title>arc-b65-llm-bench · 交互式基准测试看板</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
-  <script src="assets/prompts.js"></script>
-  <script src="assets/data.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
+  <script defer src="assets/data.js"></script>
   <style>
     :root {
       /* Default: 04 极简冷峻聚焦 */
@@ -353,6 +352,36 @@
       position: relative;
       height: 360px;
       width: 100%;
+    }
+
+    .chart-box.is-fallback {
+      height: auto;
+    }
+
+    .chart-fallback {
+      grid-column: 1 / -1;
+      padding: 14px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    .chart-fallback strong {
+      color: var(--text-main);
+    }
+
+    .prompt-status {
+      padding: 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    .prompt-status .action-btn {
+      margin-top: 10px;
     }
 
     /* Table */
@@ -1150,6 +1179,12 @@
         kpiCountSub: (d, s) => `2×B65: ${d} 条 · 1×B65: ${s} 条`,
         noMatchData: "无匹配数据", noPrefill: "无 prefill 记录", noTtft: "无 TTFT 记录",
         noBarData: "当前筛选没有匹配的柱状图数据",
+        chartFallbackTitle: "图表库未加载",
+        chartFallbackMsg: "Chart.js 未能加载（离线或 CDN 不可用），当前仅隐藏图形渲染；上方 KPI、可展开数据表、下方明细表与题库仍可正常使用。",
+        promptsLoading: "正在按需加载题库数据…",
+        promptsLoadError: "题库数据（assets/prompts.js）加载失败，请检查文件或网络后重试。",
+        promptsLoadErrorShort: "题库加载失败",
+        promptsRetry: "重新加载",
         barCount: (n) => `${n} 条`,
         tipDate: "日期", tipEngine: "引擎", tipQuant: "量化", tipCtx: "上下文",
         trendSub: (m, n) => `${m} · 共 ${n} 次记录（Decode tok/s）`,
@@ -1226,6 +1261,12 @@
         kpiCountSub: (d, s) => `2×B65: ${d} · 1×B65: ${s}`,
         noMatchData: "No matching data", noPrefill: "No prefill records", noTtft: "No TTFT records",
         noBarData: "No chart data for the current filter",
+        chartFallbackTitle: "Chart library unavailable",
+        chartFallbackMsg: "Chart.js failed to load (offline or CDN blocked). Graphical charts are unavailable, while KPIs, expandable data tables, the benchmark table, and prompts remain usable.",
+        promptsLoading: "Loading prompt library on demand...",
+        promptsLoadError: "Failed to load prompt library (assets/prompts.js). Please check your connection or local files and retry.",
+        promptsLoadErrorShort: "Failed to load prompts",
+        promptsRetry: "Retry",
         barCount: (n) => `${n} entries`,
         tipDate: "Date", tipEngine: "Engine", tipQuant: "Quantization", tipCtx: "Context",
         trendSub: (m, n) => `${m} · ${n} records (Decode tok/s)`,
@@ -1299,10 +1340,15 @@
       document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
       document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
       const rule = document.getElementById("promptRule");
-      if (rule) rule.textContent = LANG === "zh" ? (PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
+      if (rule) {
+        const tierRule = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA && PROMPT_DATA.tier_rule) ? PROMPT_DATA.tier_rule : "";
+        rule.textContent = LANG === "zh" ? tierRule : t("tierRuleEn");
+      }
       updateAll();
-      renderPromptList();
-      if (pState.current) renderPromptDetail();
+      if (promptsLoadState !== "idle") {
+        renderPromptList();
+        if (promptsLoadState === "loaded" && pState.current) renderPromptDetail();
+      }
     }
 
     function initLang() {
@@ -1631,6 +1677,16 @@
         return;
       }
 
+      const hasChartJs = typeof Chart !== "undefined";
+      if (!hasChartJs) {
+        const notice = document.createElement("div");
+        notice.className = "chart-fallback";
+        notice.setAttribute("role", "status");
+        const sep = LANG === "zh" ? "：" : ": ";
+        notice.innerHTML = `<strong>${esc(t("chartFallbackTitle"))}${sep}</strong>${esc(t("chartFallbackMsg"))}`;
+        container.appendChild(notice);
+      }
+
       models.forEach(model => {
         const items = groups.get(model).sort((a, b) => b[metricKey] - a[metricKey]);
         const max = Math.max(...items.map(r => r[metricKey]));
@@ -1642,7 +1698,11 @@
         head.innerHTML = `<strong>${esc(model)}</strong><span>${esc(t("barCount", items.length))} · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
         const box = document.createElement("div");
         box.className = "model-chart-box";
-        box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
+        if (hasChartJs) {
+          box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
+        } else {
+          box.hidden = true;
+        }
         card.append(head, box);
         container.appendChild(card);
 
@@ -1685,6 +1745,8 @@
           columns: a11yColumns,
           rows: a11yRows
         });
+
+        if (!hasChartJs) return;
 
         barCharts.push(new Chart(canvas, {
           type: "bar",
@@ -1784,7 +1846,28 @@
         rows: trendRows
       });
 
-      if (lineChart) lineChart.destroy();
+      if (lineChart) {
+        lineChart.destroy();
+        lineChart = null;
+      }
+
+      const existingFallback = chartBox.querySelector(".chart-fallback");
+      if (typeof Chart === "undefined") {
+        canvas.hidden = true;
+        chartBox.classList.add("is-fallback");
+        const notice = existingFallback || document.createElement("div");
+        notice.className = "chart-fallback";
+        notice.setAttribute("role", "status");
+        const sep = LANG === "zh" ? "：" : ": ";
+        notice.innerHTML = `<strong>${esc(t("chartFallbackTitle"))}${sep}</strong>${esc(t("chartFallbackMsg"))}`;
+        if (!existingFallback) chartBox.appendChild(notice);
+        return;
+      }
+
+      if (existingFallback) existingFallback.remove();
+      chartBox.classList.remove("is-fallback");
+      canvas.hidden = false;
+
       const ctx = canvas.getContext("2d");
       lineChart = new Chart(ctx, {
         type: "line",
@@ -1913,14 +1996,78 @@
       renderTable();
     }
 
-    initPaletteBar();
-    initFilters();
-    applyPalette(state.paletteId);
-    updateAll();
-
-    // ===== 微缩场景题库 =====
-    const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
+    // ===== 微缩场景题库（按需懒加载 assets/prompts.js） =====
+    let PROMPTS = [];
+    let promptsLoadState = "idle"; // "idle" | "loading" | "loaded" | "error"
+    let promptsLoadPromise = null;
     let pState = { diff: "all", q: "", current: null, activePage: "bench" };
+
+    function syncPromptsFromGlobal() {
+      if (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA && Array.isArray(PROMPT_DATA.prompts)) {
+        PROMPTS = PROMPT_DATA.prompts;
+        promptsLoadState = "loaded";
+        return true;
+      }
+      return false;
+    }
+
+    function updatePromptRule() {
+      const rule = document.getElementById("promptRule");
+      if (!rule) return;
+      const tierRule = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA && PROMPT_DATA.tier_rule) ? PROMPT_DATA.tier_rule : "";
+      rule.textContent = LANG === "zh" ? tierRule : t("tierRuleEn");
+    }
+
+    function ensurePromptsLoaded() {
+      if (promptsLoadState === "loaded" || syncPromptsFromGlobal()) {
+        updatePromptRule();
+        renderPromptList();
+        if (PROMPTS.length && !pState.current) {
+          selectPrompt(PROMPTS[0].no, { copy: false });
+        } else if (pState.current) {
+          renderPromptDetail();
+        }
+        return Promise.resolve(PROMPTS);
+      }
+      if (promptsLoadPromise) return promptsLoadPromise;
+
+      promptsLoadState = "loading";
+      renderPromptList();
+
+      promptsLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "assets/prompts.js";
+        script.onload = () => {
+          if (syncPromptsFromGlobal()) {
+            updatePromptRule();
+            renderPromptList();
+            const filtered = getFilteredPrompts();
+            const target = (filtered.length ? filtered[0] : PROMPTS[0]);
+            if (target && !pState.current) {
+              selectPrompt(target.no, { copy: false });
+            } else {
+              renderPromptDetail();
+            }
+            resolve(PROMPTS);
+          } else {
+            script.remove();
+            promptsLoadPromise = null;
+            promptsLoadState = "error";
+            renderPromptList();
+            reject(new Error("PROMPT_DATA missing after loading assets/prompts.js"));
+          }
+        };
+        script.onerror = () => {
+          script.remove();
+          promptsLoadPromise = null;
+          promptsLoadState = "error";
+          renderPromptList();
+          reject(new Error("Failed to load assets/prompts.js"));
+        };
+        document.head.appendChild(script);
+      });
+      return promptsLoadPromise;
+    }
 
     function promptToast(msg) {
       const t = document.getElementById("promptToast");
@@ -1938,9 +2085,34 @@
     }
 
     function renderPromptList() {
-      const rows = getFilteredPrompts();
       const list = document.getElementById("promptList");
-      document.getElementById("promptCountSub").textContent =
+      const detail = document.getElementById("promptDetail");
+      const countSub = document.getElementById("promptCountSub");
+
+      if (promptsLoadState === "loading") {
+        countSub.textContent = t("promptsLoading");
+        list.innerHTML = `<div class="prompt-status" role="status">${esc(t("promptsLoading"))}</div>`;
+        detail.innerHTML = `<p class="prompt-status" role="status">${esc(t("promptsLoading"))}</p>`;
+        return;
+      }
+
+      if (promptsLoadState === "error") {
+        countSub.textContent = t("promptsLoadErrorShort");
+        list.innerHTML = `<div class="prompt-status" role="alert"><div>${esc(t("promptsLoadError"))}</div><button type="button" class="action-btn" id="retryPromptsBtn">${esc(t("promptsRetry"))}</button></div>`;
+        detail.innerHTML = `<p class="prompt-status" role="alert">${esc(t("promptsLoadError"))}</p>`;
+        const retryBtn = document.getElementById("retryPromptsBtn");
+        if (retryBtn) {
+          retryBtn.addEventListener("click", () => {
+            ensurePromptsLoaded().catch(() => {});
+          });
+        }
+        return;
+      }
+
+      if (promptsLoadState !== "loaded") return;
+
+      const rows = getFilteredPrompts();
+      countSub.textContent =
         t("promptCountSub", rows.length, PROMPTS.length,
           PROMPTS.filter(p=>p.difficulty==="简单").length,
           PROMPTS.filter(p=>p.difficulty==="普通").length,
@@ -2013,14 +2185,14 @@
     }
 
     function initPromptPage() {
-      document.getElementById("promptRule").textContent = PROMPT_DATA.tier_rule || "";
+      updatePromptRule();
       document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
         btn.addEventListener("click", () => {
           document.querySelectorAll("#diffFilter .seg-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           pState.diff = btn.dataset.diff;
           renderPromptList();
-          if (!getFilteredPrompts().some(p => p.no === pState.current)) {
+          if (promptsLoadState === "loaded" && !getFilteredPrompts().some(p => p.no === pState.current)) {
             const first = getFilteredPrompts()[0];
             if (first) selectPrompt(first.no, { copy: false });
           }
@@ -2041,20 +2213,34 @@
           pState.activePage = tab.dataset.page;
           document.getElementById("page-bench").hidden = pState.activePage !== "bench";
           document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
+          if (pState.activePage === "prompts") {
+            ensurePromptsLoaded().catch(() => {});
+          }
         }));
       document.addEventListener("keydown", e => {
-        if (pState.activePage !== "prompts") return;
+        if (pState.activePage !== "prompts" || promptsLoadState !== "loaded") return;
         if (e.target.tagName === "INPUT") return;
         if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1); }
         if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1); }
         if (e.key.toLowerCase() === "c") { const p = PROMPTS.find(x => x.no === pState.current); if (p) copyPrompt(p); }
       });
-      renderPromptList();
-      if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
     }
-    initPromptPage();
-    initLang();
-    applyLang();
+
+    function bootDashboard() {
+      initPaletteBar();
+      initFilters();
+      applyPalette(state.paletteId);
+      updateAll();
+      initPromptPage();
+      initLang();
+      applyLang();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootDashboard);
+    } else {
+      bootDashboard();
+    }
   </script>
 </body>
 </html>
