@@ -29,8 +29,11 @@ Results are merged into <out>/results.json (canonical source of truth).
 import argparse
 import hashlib
 import http.client
+import io
 import json
 import os
+import socket
+import ssl
 import statistics
 import sys
 import tempfile
@@ -44,13 +47,25 @@ ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
 DEFAULT_CORPUS = FIXTURES / "corpus"
 
-RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+RETRYABLE_STATUS_CODES = frozenset({429, 502, 503, 504})
+STALE_SOCKET_ERRORS = (
+    http.client.RemoteDisconnected,
+    http.client.BadStatusLine,
+    BrokenPipeError,
+    ConnectionResetError,
+)
 TRANSPORT_ERRORS = (
     urllib.error.URLError,
     TimeoutError,
     OSError,
     http.client.HTTPException,
 )
+
+
+class MidStreamError(RuntimeError):
+    """Raised when a streaming response fails mid-stream; never silently retried."""
+
+
 REQUEST_ERRORS = (
     urllib.error.HTTPError,
     urllib.error.URLError,
@@ -194,17 +209,194 @@ class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         return new_req
 
 _OPENER = urllib.request.build_opener(SafeRedirectHandler())
+_REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
+_MAX_REDIRECTS = 10
+
 
 def _headers(key):
-    h = {"Content-Type": "application/json"}
+    h = {
+        "Content-Type": "application/json",
+        "Connection": "keep-alive",
+    }
     if key:
         h["Authorization"] = f"Bearer {key}"
     return h
 
-def _open_json_request(url, body, key, timeout=1800, allow_insecure_http=False):
-    validate_url(url, key=key, allow_insecure_http=allow_insecure_http)
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=_headers(key))
-    return _OPENER.open(req, timeout=timeout)
+
+class HttpSession:
+    """Reusable stdlib HTTP/1.1 keep-alive session with TCP_NODELAY."""
+
+    def __init__(self, timeout=1800, ssl_context=None):
+        self.timeout = timeout
+        self._ssl_context = ssl_context
+        self._conn = None
+        self._origin = None
+
+    @property
+    def sock(self):
+        return self._conn.sock if self._conn is not None else None
+
+    def close(self):
+        if self._conn is not None:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            self._conn = None
+            self._origin = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+
+    def _connect(self, scheme, host, port, timeout):
+        """Ensure an active connection to (scheme, host, port); return (conn, connect_s, reused)."""
+        origin = (scheme, host, port)
+        if self._conn is not None and self._origin == origin and self._conn.sock is not None:
+            self._conn.timeout = timeout
+            try:
+                self._conn.sock.settimeout(timeout)
+            except OSError:
+                pass
+            return self._conn, 0.0, True
+
+        self.close()
+        if scheme == "https":
+            ctx = self._ssl_context if self._ssl_context is not None else ssl.create_default_context()
+            conn = http.client.HTTPSConnection(host, port, timeout=timeout, context=ctx)
+        else:
+            conn = http.client.HTTPConnection(host, port, timeout=timeout)
+
+        t_conn0 = time.monotonic()
+        try:
+            conn.connect()
+            if conn.sock is not None:
+                conn.sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except Exception:
+            try:
+                conn.close()
+            except Exception:
+                pass
+            raise
+        connect_s = time.monotonic() - t_conn0
+        self._conn = conn
+        self._origin = origin
+        return conn, connect_s, False
+
+    def finish_response(self, resp):
+        """Close the underlying connection if the server requested close."""
+        conn_hdr = (resp.getheader("Connection") or "").lower()
+        if resp.will_close or "close" in conn_hdr:
+            self.close()
+
+    def _send_and_getresponse(self, method, scheme, host, port, target, body_bytes, headers, timeout):
+        """Send one request and return (resp, connect_s, t0); reconnect once on stale keep-alive socket."""
+        conn, connect_s, reused = self._connect(scheme, host, port, timeout)
+        t0 = time.monotonic()
+        try:
+            conn.request(method, target, body=body_bytes, headers=headers)
+            resp = conn.getresponse()
+            return resp, connect_s, t0
+        except STALE_SOCKET_ERRORS:
+            self.close()
+            if not reused:
+                raise
+            # Stale idle keep-alive socket closed by server before response headers arrived:
+            # reconnect once on a fresh socket and re-measure connect_s and t0.
+            conn, connect_s, _ = self._connect(scheme, host, port, timeout)
+            t0 = time.monotonic()
+            try:
+                conn.request(method, target, body=body_bytes, headers=headers)
+                resp = conn.getresponse()
+                return resp, connect_s, t0
+            except Exception:
+                self.close()
+                raise
+        except Exception:
+            self.close()
+            raise
+
+    def open_request(self, method, url, body_bytes, headers, timeout=None):
+        """Send an HTTP(S) request, following safe redirects, and return (resp, connect_s, t0).
+
+        Raises urllib.error.HTTPError immediately on 4xx/5xx responses without retrying.
+        """
+        eff_timeout = self.timeout if timeout is None else timeout
+        cur_method = method
+        cur_url = url
+        cur_body = body_bytes
+        cur_headers = dict(headers)
+
+        for _ in range(_MAX_REDIRECTS + 1):
+            parts = urllib.parse.urlsplit(cur_url)
+            scheme = parts.scheme.lower()
+            host = parts.hostname
+            port = parts.port if parts.port is not None else (443 if scheme == "https" else 80)
+            target = parts.path or "/"
+            if parts.query:
+                target = f"{target}?{parts.query}"
+
+            resp, connect_s, t0 = self._send_and_getresponse(
+                cur_method, scheme, host, port, target, cur_body, cur_headers, eff_timeout
+            )
+
+            if resp.status in _REDIRECT_CODES:
+                location = resp.getheader("Location")
+                if location is not None:
+                    try:
+                        resp.read()
+                    except Exception:
+                        self.close()
+                    else:
+                        self.finish_response(resp)
+
+                    resolved_url = (
+                        location if urllib.parse.urlsplit(location).scheme
+                        else urllib.parse.urljoin(cur_url, location)
+                    )
+                    try:
+                        new_origin = _url_origin(resolved_url)
+                    except ValueError as exc:
+                        raise urllib.error.HTTPError(
+                            cur_url,
+                            resp.status,
+                            f"{resp.reason} - Redirection to url '{location}' is not allowed: {exc}",
+                            resp.headers,
+                            None,
+                        ) from exc
+
+                    if _url_origin(cur_url) != new_origin:
+                        for hdr in [k for k in cur_headers if k.lower() in _SENSITIVE_HEADERS]:
+                            del cur_headers[hdr]
+
+                    if resp.status in (301, 302, 303):
+                        cur_method = "GET"
+                        cur_body = None
+                        for hdr in [k for k in cur_headers if k.lower() in ("content-type", "content-length")]:
+                            del cur_headers[hdr]
+
+                    cur_url = resolved_url
+                    continue
+
+            if resp.status >= 400:
+                try:
+                    err_body = resp.read()
+                except Exception:
+                    err_body = b""
+                    self.close()
+                else:
+                    self.finish_response(resp)
+                raise urllib.error.HTTPError(
+                    cur_url, resp.status, resp.reason, resp.headers, io.BytesIO(err_body)
+                )
+
+            return resp, connect_s, t0
+
+        raise urllib.error.HTTPError(
+            cur_url, 310, f"Too many redirects (>{_MAX_REDIRECTS})", {}, None
+        )
 
 
 def _run_with_retries(fn, retries=2, retry_backoff=1.0):
@@ -238,37 +430,60 @@ def _run_with_retries(fn, retries=2, retry_backoff=1.0):
 
 
 def http_json(url, body, key, timeout=1800, retries=2, retry_backoff=1.0,
-              allow_insecure_http=False):
+              allow_insecure_http=False, session=None):
     validate_url(url, key=key, allow_insecure_http=allow_insecure_http)
-    def _once():
-        with _open_json_request(url, body, key, timeout=timeout,
-                                allow_insecure_http=allow_insecure_http) as r:
-            return json.load(r)
+    payload = json.dumps(body).encode("utf-8")
+    headers = _headers(key)
+    own_session = session is None
+    sess = HttpSession(timeout=timeout) if own_session else session
 
-    return _run_with_retries(_once, retries=retries, retry_backoff=retry_backoff)
+    def _once():
+        resp, _, _ = sess.open_request("POST", url, payload, headers, timeout=timeout)
+        try:
+            raw = resp.read()
+        except Exception:
+            sess.close()
+            raise
+        sess.finish_response(resp)
+        return json.loads(raw.decode("utf-8"))
+
+    try:
+        return _run_with_retries(_once, retries=retries, retry_backoff=retry_backoff)
+    finally:
+        if own_session:
+            sess.close()
 
 
 def stream_chat(url, body, key, timeout=1800, retries=2, retry_backoff=1.0,
-                allow_insecure_http=False):
+                allow_insecure_http=False, session=None):
     """Streaming chat; returns timings + usage. First token = first non-empty delta."""
     validate_url(url, key=key, allow_insecure_http=allow_insecure_http)
     body = dict(body)
     body["stream"] = True
     body.setdefault("stream_options", {"include_usage": True})
+    payload = json.dumps(body).encode("utf-8")
+    headers = _headers(key)
+    own_session = session is None
+    sess = HttpSession(timeout=timeout) if own_session else session
+
     def _once():
-        t0 = time.monotonic()
+        resp, connect_s, t0 = sess.open_request("POST", url, payload, headers, timeout=timeout)
         first_t = None
         usage = None
         finish = None
         parts = []
-        with _open_json_request(url, body, key, timeout=timeout,
-                                allow_insecure_http=allow_insecure_http) as r:
-            for raw in r:
+        saw_done = False
+        try:
+            while True:
+                raw = resp.readline()
+                if not raw:
+                    break
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):
                     continue
                 data_str = line[5:].strip()
                 if data_str == "[DONE]":
+                    saw_done = True
                     break
                 try:
                     obj = json.loads(data_str)
@@ -292,14 +507,40 @@ def stream_chat(url, body, key, timeout=1800, retries=2, retry_backoff=1.0,
                     first_t = time.monotonic()
                 if piece:
                     parts.append(piece)
-        t1 = time.monotonic()
+            t1 = time.monotonic()
+            if not saw_done and resp.length is not None and resp.length > 0:
+                sess.close()
+                raise MidStreamError(
+                    f"mid-stream disconnect: truncated response ({resp.length} unread bytes)"
+                )
+            # Fully drain any trailing SSE bytes (e.g., blank line / chunked trailer)
+            # so the keep-alive socket remains reusable.
+            resp.read()
+        except MidStreamError:
+            sess.close()
+            raise
+        except TRANSPORT_ERRORS as e:
+            sess.close()
+            raise MidStreamError(f"mid-stream disconnect: {type(e).__name__}: {e}") from e
+        except Exception:
+            sess.close()
+            raise
+        else:
+            sess.finish_response(resp)
+
         if first_t is None:
             raise RuntimeError("no output tokens received")
         return {"ttft_s": round(first_t - t0, 4), "e2e_s": round(t1 - t0, 4),
-                "first_to_end_s": round(t1 - first_t, 4), "text": "".join(parts),
+                "first_to_end_s": round(t1 - first_t, 4),
+                "connect_s": round(connect_s, 6),
+                "text": "".join(parts),
                 "usage": usage, "finish_reason": finish}
 
-    return _run_with_retries(_once, retries=retries, retry_backoff=retry_backoff)
+    try:
+        return _run_with_retries(_once, retries=retries, retry_backoff=retry_backoff)
+    finally:
+        if own_session:
+            sess.close()
 
 def timings(r):
     u = r["usage"] or {}
@@ -307,6 +548,8 @@ def timings(r):
     ct = int(u.get("completion_tokens", 0))
     row = {"ttft_s": r["ttft_s"], "e2e_s": r["e2e_s"], "prompt_tokens": pt,
            "completion_tokens": ct, "finish_reason": r["finish_reason"]}
+    if "connect_s" in r:
+        row["connect_s"] = r["connect_s"]
     if ct >= 2:
         post = (ct - 1) / r["first_to_end_s"] if r["first_to_end_s"] > 0 else None
         row["post_first_rate"] = round(post, 2) if post else None
@@ -412,7 +655,7 @@ def tier_cells(tier, corpus_dir):
 # ---------------------------------------------------------------- speed
 
 def run_cell(name, prompt, max_tokens, n, key, url, model, expect_exact=None,
-             retries=2, retry_backoff=1.0, allow_insecure_http=False):
+             retries=2, retry_backoff=1.0, allow_insecure_http=False, session=None):
     """1 warmup + n measured. expect_exact: runs whose completion_tokens differ are
     marked short=True and excluded from the median (standard §3.1)."""
     rows = []
@@ -424,7 +667,8 @@ def run_cell(name, prompt, max_tokens, n, key, url, model, expect_exact=None,
         try:
             row = timings(stream_chat(url + "/chat/completions", body, key,
                                       retries=retries, retry_backoff=retry_backoff,
-                                      allow_insecure_http=allow_insecure_http))
+                                      allow_insecure_http=allow_insecure_http,
+                                      session=session))
         except REQUEST_ERRORS as e:
             err = f"{type(e).__name__}: {e}"
             if i == 0:
@@ -497,7 +741,7 @@ def parse_tool_call(resp):
 
 # ---------------------------------------------------------------- suites
 
-def suite_sanity(args, key, out):
+def suite_sanity(args, key, out, session=None):
     fixture = load_fixture(FIXTURES / "sanity-12.json")
     retries = getattr(args, "retries", 2)
     retry_backoff = getattr(args, "retry_backoff", 1.0)
@@ -514,7 +758,8 @@ def suite_sanity(args, key, out):
             try:
                 r = http_json(args.url + "/chat/completions", body, key,
                               retries=retries, retry_backoff=retry_backoff,
-                              allow_insecure_http=getattr(args, "allow_insecure_http", False))
+                              allow_insecure_http=getattr(args, "allow_insecure_http", False),
+                              session=session)
                 msg = r["choices"][0]["message"]
             except REQUEST_ERRORS as e:
                 ok, detail = False, f"{type(e).__name__}: {e}"
@@ -559,7 +804,7 @@ QUALITY_ITEMS = [
     ("negation", "The following sentence is false: 'The sky is not blue.' Is the sky blue? Reply only yes or no.", "yes"),
 ]
 
-def suite_quality(args, key, out):
+def suite_quality(args, key, out, session=None):
     retries = getattr(args, "retries", 2)
     retry_backoff = getattr(args, "retry_backoff", 1.0)
     res = []
@@ -571,7 +816,8 @@ def suite_quality(args, key, out):
             try:
                 r = http_json(args.url + "/chat/completions", body, key,
                               retries=retries, retry_backoff=retry_backoff,
-                              allow_insecure_http=getattr(args, "allow_insecure_http", False))
+                              allow_insecure_http=getattr(args, "allow_insecure_http", False),
+                              session=session)
                 text = r["choices"][0]["message"]["content"] or ""
             except REQUEST_ERRORS as e:
                 err = f"{type(e).__name__}: {e}"
@@ -599,7 +845,7 @@ def suite_quality(args, key, out):
                                    "note": "both scoring levels reported per standard §5.2"}
     return had_error
 
-def suite_parity(args, key, out):
+def suite_parity(args, key, out, session=None):
     fixture = load_fixture(FIXTURES / "parity-prompts.json")
     retries = getattr(args, "retries", 2)
     retry_backoff = getattr(args, "retry_backoff", 1.0)
@@ -613,7 +859,8 @@ def suite_parity(args, key, out):
             try:
                 r = http_json(args.url + "/chat/completions", body, key,
                               retries=retries, retry_backoff=retry_backoff,
-                              allow_insecure_http=getattr(args, "allow_insecure_http", False))
+                              allow_insecure_http=getattr(args, "allow_insecure_http", False),
+                              session=session)
                 text = r["choices"][0]["message"]["content"] or ""
             except REQUEST_ERRORS as e:
                 err = f"{type(e).__name__}: {e}"
@@ -696,6 +943,7 @@ def main(argv=None):
            "cache_state": "cold per measured run (unique entropy prefix)", "cells": {}}
 
     had_errors = False
+    session = HttpSession()
     try:
         if args.suite == "speed":
             cells = tier_cells(args.tier, args.corpus)
@@ -709,17 +957,18 @@ def main(argv=None):
                     expect_exact=exact, retries=args.retries,
                     retry_backoff=args.retry_backoff,
                     allow_insecure_http=args.allow_insecure_http,
+                    session=session,
                 )
                 cur["cells"][name] = cell
                 if cell.get("n_error") or cell.get("warmup_error"):
                     had_errors = True
                 save_checkpoint(path, out, args.suite, cur)
         elif args.suite == "sanity":
-            had_errors = suite_sanity(args, key, cur)
+            had_errors = suite_sanity(args, key, cur, session=session)
         elif args.suite == "quality":
-            had_errors = suite_quality(args, key, cur)
+            had_errors = suite_quality(args, key, cur, session=session)
         else:
-            had_errors = suite_parity(args, key, cur)
+            had_errors = suite_parity(args, key, cur, session=session)
     except BenchInputError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -730,6 +979,8 @@ def main(argv=None):
         else:
             print("interrupted before any results completed", file=sys.stderr, flush=True)
         return 130
+    finally:
+        session.close()
 
     save_checkpoint(path, out, args.suite, cur)
     print("saved", path, flush=True)
