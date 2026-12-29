@@ -15,13 +15,16 @@
       --bg-subtle: #E8F0F6;
       --primary: #D2E2EE;      /* 60% 主色 */
       --secondary: #15294A;    /* 30% 辅色 */
+      --secondary-text: #15294A;
+      --on-secondary: #FFFFFF;
       --accent: #FF2414;       /* 10% 强调色 */
+      --accent-text: #B51509;
       --text-main: #0F1E33;
-      --text-muted: #4B5D73;
+      --text-muted: #3B4F66;
       --border: #CBD6E2;
       --card-shadow: 0 2px 10px rgba(21, 41, 74, 0.06);
       --dual-bar: #15294A;
-      --single-bar: #6E8EB0;
+      --single-bar: #476E96;
       --accent-soft: rgba(255, 36, 20, 0.12);
     }
 
@@ -57,7 +60,7 @@
       font-size: 1.75rem;
       font-weight: 800;
       letter-spacing: -0.02em;
-      color: var(--secondary);
+      color: var(--secondary-text);
       display: flex;
       align-items: center;
       gap: 10px;
@@ -105,7 +108,7 @@
     }
     .lang-btn.active {
       background: var(--secondary);
-      color: #FFFFFF;
+      color: var(--on-secondary);
     }
 
     /* Palette Switcher */
@@ -181,12 +184,12 @@
     .kpi-value {
       font-size: 1.55rem;
       font-weight: 800;
-      color: var(--secondary);
+      color: var(--secondary-text);
       letter-spacing: -0.02em;
     }
 
     .kpi-value.accent {
-      color: var(--accent);
+      color: var(--accent-text);
     }
 
     .kpi-sub {
@@ -242,7 +245,7 @@
 
     .seg-btn.active {
       background: var(--secondary);
-      color: #FFFFFF;
+      color: var(--on-secondary);
     }
 
     select, input[type="search"] {
@@ -311,7 +314,7 @@
       margin: 0;
       font-size: 1rem;
       font-weight: 700;
-      color: var(--secondary);
+      color: var(--secondary-text);
     }
 
     .panel-subtitle {
@@ -341,7 +344,7 @@
 
     thead th {
       background: var(--bg-subtle);
-      color: var(--secondary);
+      color: var(--secondary-text);
       font-weight: 700;
       text-align: left;
       padding: 10px 12px;
@@ -358,7 +361,6 @@
     thead th .sort-ind {
       font-size: 0.7rem;
       margin-left: 4px;
-      opacity: 0.6;
     }
 
     tbody td {
@@ -392,13 +394,13 @@
 
     .badge-dual {
       background: var(--secondary);
-      color: #FFFFFF;
+      color: var(--on-secondary);
     }
 
     .badge-single {
       background: var(--primary);
-      color: var(--secondary);
-      border: 1px solid var(--secondary);
+      color: var(--secondary-text);
+      border: 1px solid var(--secondary-text);
     }
 
     .badge-unmeasured {
@@ -407,7 +409,7 @@
     }
 
     .badge-star {
-      color: var(--accent);
+      color: var(--accent-text);
       font-weight: 800;
       margin-left: 3px;
     }
@@ -415,9 +417,9 @@
     .action-btn {
       padding: 6px 12px;
       border-radius: 8px;
-      border: 1px solid var(--secondary);
+      border: 1px solid var(--secondary-text);
       background: var(--bg-surface);
-      color: var(--secondary);
+      color: var(--secondary-text);
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
@@ -426,7 +428,7 @@
 
     .action-btn:hover {
       background: var(--secondary);
-      color: #FFFFFF;
+      color: var(--on-secondary);
     }
 
     /* Footer / Data Note */
@@ -442,7 +444,7 @@
 
     code {
       background: var(--bg-subtle);
-      color: var(--secondary);
+      color: var(--secondary-text);
       padding: 1px 5px;
       border-radius: 4px;
       font-size: 0.82em;
@@ -468,7 +470,7 @@
       transition: color 0.15s, border-color 0.15s;
     }
     .page-tab:hover { color: var(--text-main); }
-    .page-tab.active { color: var(--secondary); border-bottom-color: var(--secondary); }
+    .page-tab.active { color: var(--secondary-text); border-bottom-color: var(--secondary-text); }
 
     /* Prompt Library */
     .prompt-rule {
@@ -531,9 +533,9 @@
       transition: background 0.12s;
     }
     .prompt-item:hover { background: var(--bg-surface); }
-    .prompt-item.active { background: var(--bg-surface); box-shadow: inset 3px 0 0 var(--accent); }
+    .prompt-item.active { background: var(--bg-surface); box-shadow: inset 3px 0 0 var(--accent-text); }
     .prompt-item .no {
-      color: var(--accent);
+      color: var(--accent-text);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       flex: none;
@@ -558,10 +560,10 @@
       color: var(--text-muted);
       border: 1px solid var(--border);
     }
-    .prompt-diff.d-普通 { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-    .prompt-diff.d-困难 { background: var(--secondary); color: var(--bg-surface); border-color: transparent; }
+    .prompt-diff.d-普通 { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+    .prompt-diff.d-困难 { background: var(--secondary); color: var(--on-secondary); border-color: transparent; }
     .prompt-detail { padding: 20px 24px 28px; max-height: 620px; overflow-y: auto; min-width: 0; }
-    .prompt-detail h3 { margin: 0 0 10px; font-size: 1.35rem; color: var(--secondary); overflow-wrap: anywhere; }
+    .prompt-detail h3 { margin: 0 0 10px; font-size: 1.35rem; color: var(--secondary-text); overflow-wrap: anywhere; }
     .prompt-meta { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
     .prompt-meta span {
       font-size: 0.75rem;
@@ -586,7 +588,7 @@
     }
     .prompt-actions button.primary {
       background: var(--secondary);
-      color: var(--bg-surface);
+      color: var(--on-secondary);
       border-color: var(--secondary);
     }
     .prompt-actions button:hover { filter: brightness(1.08); }
@@ -608,7 +610,7 @@
       bottom: 24px;
       transform: translateX(-50%) translateY(8px);
       background: var(--secondary);
-      color: var(--bg-surface);
+      color: var(--on-secondary);
       padding: 9px 18px;
       border-radius: 999px;
       font-size: 0.84rem;
@@ -642,7 +644,7 @@
       gap: 8px;
       margin-bottom: 8px;
     }
-    .model-chart-head strong { color: var(--secondary); font-size: 0.92rem; }
+    .model-chart-head strong { color: var(--secondary-text); font-size: 0.92rem; }
     .model-chart-head span { font-size: 0.74rem; color: var(--text-muted); }
     .model-chart-box { position: relative; width: 100%; }
     @media (max-width: 560px) {
@@ -840,107 +842,135 @@
       {
         id: "01",
         name: "轻盈空灵",
-        primary: "#74C7F5",
+        primary: "#BDE4FC",
         secondary: "#1A45B8",
+        secondaryText: "#1A45B8",
+        onSecondary: "#FFFFFF",
         accent: "#FF6B9D",
+        accentText: "#A8184E",
+        accentSoft: "rgba(255, 107, 157, 0.14)",
         bgPage: "#F3F9FD",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E4F2FC",
         textMain: "#102347",
-        textMuted: "#4A6185",
+        textMuted: "#364E70",
         border: "#C3DDF0",
         dualBar: "#1A45B8",
-        singleBar: "#74C7F5"
+        singleBar: "#1D75B3"
       },
       {
         id: "02",
         name: "深瞳精密",
         primary: "#0F524C",
-        secondary: "#1E7E74",
+        secondary: "#28AD9E",
+        secondaryText: "#6AE8D9",
+        onSecondary: "#05211E",
         accent: "#FF5A1F",
+        accentText: "#FFB088",
+        accentSoft: "rgba(255, 90, 31, 0.15)",
         bgPage: "#0B2E2B",
         bgSurface: "#103D39",
         bgSubtle: "#164D48",
         textMain: "#EAF6F4",
-        textMuted: "#A2C4C0",
+        textMuted: "#A8CFCB",
         border: "#22635D",
-        dualBar: "#2BB5A6",
-        singleBar: "#145A54"
+        dualBar: "#2EC4B3",
+        singleBar: "#8BE5DA"
       },
       {
         id: "03",
         name: "复古鲜活",
-        primary: "#3EA358",
+        primary: "#BFE8CA",
         secondary: "#1A47B8",
+        secondaryText: "#1A47B8",
+        onSecondary: "#FFFFFF",
         accent: "#E4FA32",
+        accentText: "#4F6300",
+        accentSoft: "rgba(228, 250, 50, 0.22)",
         bgPage: "#F2F8F4",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E0F0E5",
         textMain: "#11243E",
-        textMuted: "#486357",
+        textMuted: "#335243",
         border: "#BCD9C5",
         dualBar: "#1A47B8",
-        singleBar: "#3EA358"
+        singleBar: "#227A3B"
       },
       {
         id: "04",
         name: "极简冷峻",
         primary: "#D2E2EE",
         secondary: "#15294A",
+        secondaryText: "#15294A",
+        onSecondary: "#FFFFFF",
         accent: "#FF2414",
+        accentText: "#B51509",
+        accentSoft: "rgba(255, 36, 20, 0.12)",
         bgPage: "#F4F7FA",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E8F0F6",
         textMain: "#0F1E33",
-        textMuted: "#4B5D73",
+        textMuted: "#3B4F66",
         border: "#CBD6E2",
         dualBar: "#15294A",
-        singleBar: "#6E8EB0"
+        singleBar: "#476E96"
       },
       {
         id: "05",
         name: "硬核潮流",
         primary: "#CBF1E0",
         secondary: "#0E3B32",
+        secondaryText: "#0E3B32",
+        onSecondary: "#FFFFFF",
         accent: "#7B3FF2",
+        accentText: "#591FC7",
+        accentSoft: "rgba(123, 63, 242, 0.12)",
         bgPage: "#F2FBF7",
         bgSurface: "#FFFFFF",
         bgSubtle: "#DDF4EA",
         textMain: "#0B2923",
-        textMuted: "#416860",
+        textMuted: "#30544C",
         border: "#B7E0CE",
         dualBar: "#0E3B32",
-        singleBar: "#4CA388"
+        singleBar: "#267A61"
       },
       {
         id: "06",
         name: "炽热冷曜",
-        primary: "#FF5200",
+        primary: "#FFD6BF",
         secondary: "#122347",
+        secondaryText: "#122347",
+        onSecondary: "#FFFFFF",
         accent: "#00D4FF",
+        accentText: "#00667D",
+        accentSoft: "rgba(0, 212, 255, 0.14)",
         bgPage: "#F5F6FA",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E6EAF2",
         textMain: "#0D1A35",
-        textMuted: "#4C5A75",
+        textMuted: "#3E4C66",
         border: "#CFD6E3",
         dualBar: "#122347",
-        singleBar: "#FF7838"
+        singleBar: "#C44206"
       },
       {
         id: "07",
         name: "清新明快",
-        primary: "#C9E2F6",
-        secondary: "#038DEC",
+        primary: "#CFE5F7",
+        secondary: "#0267B3",
+        secondaryText: "#025A9E",
+        onSecondary: "#FFFFFF",
         accent: "#F5A623",
+        accentText: "#8A5000",
+        accentSoft: "rgba(245, 166, 35, 0.16)",
         bgPage: "#F2F8FD",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E0EFFB",
         textMain: "#0B2540",
-        textMuted: "#4B6580",
+        textMuted: "#39526B",
         border: "#C0D8EC",
-        dualBar: "#038DEC",
-        singleBar: "#80C0EE"
+        dualBar: "#0267B3",
+        singleBar: "#2E7AB8"
       }
     ];
 
@@ -1135,7 +1165,10 @@
       const root = document.documentElement.style;
       root.setProperty("--primary", p.primary);
       root.setProperty("--secondary", p.secondary);
+      root.setProperty("--secondary-text", p.secondaryText);
+      root.setProperty("--on-secondary", p.onSecondary);
       root.setProperty("--accent", p.accent);
+      root.setProperty("--accent-text", p.accentText);
       root.setProperty("--bg-page", p.bgPage);
       root.setProperty("--bg-surface", p.bgSurface);
       root.setProperty("--bg-subtle", p.bgSubtle);
@@ -1144,7 +1177,7 @@
       root.setProperty("--border", p.border);
       root.setProperty("--dual-bar", p.dualBar);
       root.setProperty("--single-bar", p.singleBar);
-      root.setProperty("--accent-soft", hexToRgba(p.accent, 0.16));
+      root.setProperty("--accent-soft", p.accentSoft || hexToRgba(p.accent, 0.14));
 
       document.querySelectorAll(".palette-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.id === id);
@@ -1427,8 +1460,8 @@
             {
               label: t("legendSingle"),
               data: singleData,
-              borderColor: p.accent,
-              backgroundColor: p.accent,
+              borderColor: p.accentText,
+              backgroundColor: p.accentText,
               borderWidth: 2.5,
               borderDash: [5, 4],
               tension: 0.25,
