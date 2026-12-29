@@ -1,0 +1,62 @@
+name: Static Checks
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    name: Shell & Python static checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check shell script syntax (bash -n)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t sh_files < <(find . -path './.git' -prune -o -type f -name '*.sh' -print0 | sort -z)
+          if (( ${#sh_files[@]} == 0 )); then
+            echo "No .sh files found; skipping bash -n."
+            exit 0
+          fi
+          status=0
+          for f in "${sh_files[@]}"; do
+            echo "bash -n $f"
+            if ! bash -n "$f"; then
+              status=1
+            fi
+          done
+          exit "$status"
+
+      - name: Lint shell scripts (shellcheck)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t sh_files < <(find . -path './.git' -prune -o -type f -name '*.sh' -print0 | sort -z)
+          if (( ${#sh_files[@]} == 0 )); then
+            echo "No .sh files found; skipping shellcheck."
+            exit 0
+          fi
+          printf 'shellcheck --severity=error on %d file(s):\n' "${#sh_files[@]}"
+          printf '  %s\n' "${sh_files[@]}"
+          shellcheck --severity=error "${sh_files[@]}"
+
+      - name: Check Python syntax (py_compile)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t py_files < <(find harness -type f -name '*.py' -print0 | sort -z)
+          if (( ${#py_files[@]} == 0 )); then
+            echo "No .py files found under harness/; skipping py_compile."
+            exit 0
+          fi
+          printf 'python3 -m py_compile on %d file(s):\n' "${#py_files[@]}"
+          printf '  %s\n' "${py_files[@]}"
+          python3 -m py_compile "${py_files[@]}"
