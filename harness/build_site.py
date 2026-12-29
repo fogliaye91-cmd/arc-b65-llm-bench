@@ -100,11 +100,11 @@ def build_prompts_js(prompt_data: object) -> str:
     prompts = prompt_data.get("prompts")
     if not isinstance(prompts, list):
         raise ValueError("prompts/diorama-100.json: 'prompts' must be a list")
-    payload = json.dumps(prompt_data, ensure_ascii=False, indent=2)
+    payload = json.dumps(prompt_data, ensure_ascii=False, separators=(",", ":"))
     return (
         f"// {AUTO_GEN_PROMPTS}\n"
         "// Do not edit directly; edit prompts/diorama-100.json and run: python3 harness/build_site.py\n"
-        f"const PROMPT_DATA = {payload};\n"
+        f"window.PROMPT_DATA = {payload};\n"
     )
 
 

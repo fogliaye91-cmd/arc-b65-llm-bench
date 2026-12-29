@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>arc-b65-llm-bench · 交互式基准测试看板</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-  <script src="assets/prompts.js"></script>
   <script src="assets/data.js"></script>
   <style>
     :root {
@@ -999,7 +998,10 @@
         metaDifficulty: "难度", metaBody: "正文", metaChars: "字", metaParas: "段", metaSource: "来源",
         copyPrompt: "复制提示词", prevPrompt: "← 上一条", nextPrompt: "下一条 →",
         copiedToast: (s) => `已复制「${s}」`,
-        copyFail: "复制失败，请手动选中正文"
+        copyFail: "复制失败，请手动选中正文",
+        promptsLoading: "正在加载题库…",
+        promptsLoadFail: "题库加载失败，请重试",
+        promptsRetry: "重试"
       },
       en: {
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
@@ -1054,7 +1056,10 @@
         metaDifficulty: "Difficulty", metaBody: "Body", metaChars: "chars", metaParas: "paragraphs", metaSource: "Source",
         copyPrompt: "Copy prompt", prevPrompt: "← Prev", nextPrompt: "Next →",
         copiedToast: (s) => `Copied "${s}"`,
-        copyFail: "Copy failed — please select the text manually"
+        copyFail: "Copy failed — please select the text manually",
+        promptsLoading: "Loading prompts...",
+        promptsLoadFail: "Failed to load prompts. Please try again.",
+        promptsRetry: "Retry"
       }
     };
 
@@ -1090,11 +1095,17 @@
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
       document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
       document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
-      const rule = document.getElementById("promptRule");
-      if (rule) rule.textContent = LANG === "zh" ? (PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
       updateAll();
-      renderPromptList();
-      if (pState.current) renderPromptDetail();
+      if (promptLoadState === "loaded" && window.PROMPT_DATA) {
+        const rule = document.getElementById("promptRule");
+        if (rule) rule.textContent = LANG === "zh" ? (window.PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
+        renderPromptList();
+        if (pState.current) renderPromptDetail();
+      } else if (promptLoadState === "loading") {
+        renderPromptLoading();
+      } else if (promptLoadState === "error") {
+        renderPromptLoadError();
+      }
     }
 
     function initLang() {
@@ -1534,7 +1545,10 @@
     updateAll();
 
     // ===== 微缩场景题库 =====
-    const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
+    let PROMPTS = (window.PROMPT_DATA && Array.isArray(window.PROMPT_DATA.prompts)) ? window.PROMPT_DATA.prompts : [];
+    let promptLoadState = PROMPTS.length ? "loaded" : "idle";
+    let promptLoadPromise = null;
+    let promptPageInited = false;
     let pState = { diff: "all", q: "", current: null, activePage: "bench" };
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
@@ -1628,8 +1642,80 @@
       promptToast(ok ? t("copiedToast", `${p.no} ${p.title}`) : t("copyFail"));
     }
 
+    function renderPromptLoading() {
+      const list = document.getElementById("promptList");
+      list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">${t("promptsLoading")}</div>`;
+    }
+
+    function renderPromptLoadError() {
+      const list = document.getElementById("promptList");
+      list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem"><div>${t("promptsLoadFail")}</div><button class="action-btn" id="retryPromptsBtn" style="margin-top:10px">${t("promptsRetry")}</button></div>`;
+      const btn = document.getElementById("retryPromptsBtn");
+      if (btn) btn.addEventListener("click", () => ensurePromptPageReady());
+    }
+
+    function loadPromptsData() {
+      if (window.PROMPT_DATA && Array.isArray(window.PROMPT_DATA.prompts)) {
+        PROMPTS = window.PROMPT_DATA.prompts;
+        promptLoadState = "loaded";
+        return Promise.resolve(window.PROMPT_DATA);
+      }
+      if (promptLoadPromise) return promptLoadPromise;
+      promptLoadState = "loading";
+      renderPromptLoading();
+      promptLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "assets/prompts.js";
+        script.async = true;
+        script.onload = () => {
+          if (window.PROMPT_DATA && Array.isArray(window.PROMPT_DATA.prompts)) {
+            PROMPTS = window.PROMPT_DATA.prompts;
+            promptLoadState = "loaded";
+            resolve(window.PROMPT_DATA);
+          } else {
+            script.remove();
+            promptLoadPromise = null;
+            promptLoadState = "error";
+            reject(new Error("Invalid PROMPT_DATA"));
+          }
+        };
+        script.onerror = () => {
+          script.remove();
+          promptLoadPromise = null;
+          promptLoadState = "error";
+          reject(new Error("Failed to load assets/prompts.js"));
+        };
+        document.head.appendChild(script);
+      });
+      return promptLoadPromise;
+    }
+
+    function ensurePromptPageReady() {
+      if (promptPageInited) return Promise.resolve();
+      return loadPromptsData().then(() => {
+        initPromptPage();
+      }).catch(() => {
+        renderPromptLoadError();
+      });
+    }
+
+    function initPageTabs() {
+      document.querySelectorAll(".page-tab").forEach(tab =>
+        tab.addEventListener("click", () => {
+          document.querySelectorAll(".page-tab").forEach(t => t.classList.remove("active"));
+          tab.classList.add("active");
+          pState.activePage = tab.dataset.page;
+          document.getElementById("page-bench").hidden = pState.activePage !== "bench";
+          document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
+          if (pState.activePage === "prompts") ensurePromptPageReady();
+        }));
+    }
+
     function initPromptPage() {
-      document.getElementById("promptRule").textContent = PROMPT_DATA.tier_rule || "";
+      if (promptPageInited) return;
+      promptPageInited = true;
+      const rule = document.getElementById("promptRule");
+      if (rule) rule.textContent = LANG === "zh" ? (window.PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
       document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
         btn.addEventListener("click", () => {
           document.querySelectorAll("#diffFilter .seg-btn").forEach(b => b.classList.remove("active"));
@@ -1650,14 +1736,6 @@
         const url = URL.createObjectURL(blob), a = document.createElement("a");
         a.href = url; a.download = "diorama-prompts.json"; a.click(); URL.revokeObjectURL(url);
       });
-      document.querySelectorAll(".page-tab").forEach(tab =>
-        tab.addEventListener("click", () => {
-          document.querySelectorAll(".page-tab").forEach(t => t.classList.remove("active"));
-          tab.classList.add("active");
-          pState.activePage = tab.dataset.page;
-          document.getElementById("page-bench").hidden = pState.activePage !== "bench";
-          document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
-        }));
       document.addEventListener("keydown", e => {
         if (pState.activePage !== "prompts") return;
         if (e.target.tagName === "INPUT") return;
@@ -1665,10 +1743,13 @@
         if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1); }
         if (e.key.toLowerCase() === "c") { const p = PROMPTS.find(x => x.no === pState.current); if (p) copyPrompt(p); }
       });
-      renderPromptList();
-      if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
+      if (PROMPTS.length) {
+        selectPrompt(PROMPTS[0].no, { copy: false });
+      } else {
+        renderPromptList();
+      }
     }
-    initPromptPage();
+    initPageTabs();
     initLang();
     applyLang();
   </script>
