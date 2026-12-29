@@ -28,17 +28,109 @@ Results are merged into <out>/results.json (canonical source of truth).
 """
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import statistics
 import sys
+import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "fixtures"
 DEFAULT_CORPUS = FIXTURES / "corpus"
+
+RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+TRANSPORT_ERRORS = (
+    urllib.error.URLError,
+    TimeoutError,
+    OSError,
+    http.client.HTTPException,
+)
+REQUEST_ERRORS = (
+    urllib.error.HTTPError,
+    urllib.error.URLError,
+    TimeoutError,
+    OSError,
+    http.client.HTTPException,
+    json.JSONDecodeError,
+    KeyError,
+    IndexError,
+    TypeError,
+    RuntimeError,
+)
+
+
+class BenchInputError(ValueError):
+    """Raised when CLI inputs, corpus, fixtures, or existing results.json are invalid."""
+
+
+# ---------------------------------------------------------------- io helpers
+
+def load_results(path):
+    """Load existing results.json if present; raise BenchInputError on corrupt/unreadable file."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as e:
+        raise BenchInputError(f"failed to load existing results file {path}: {e}") from e
+    if not isinstance(data, dict):
+        raise BenchInputError(
+            f"existing results file {path} must contain a JSON object, got {type(data).__name__}"
+        )
+    if "suites" in data and not isinstance(data["suites"], dict):
+        raise BenchInputError(
+            f"existing results file {path} has non-object 'suites' field"
+        )
+    return data
+
+
+def load_fixture(path):
+    """Load a JSON fixture with an 'items' list; raise BenchInputError if missing or malformed."""
+    path = Path(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as e:
+        raise BenchInputError(f"failed to load fixture {path}: {e}") from e
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise BenchInputError(
+            f"malformed fixture {path}: expected JSON object with 'items' list"
+        )
+    return data
+
+
+def write_json_atomic(path, data):
+    """Write JSON atomically via a temporary file in the same directory and os.replace."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(payload)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def save_checkpoint(path, out, suite_name, cur):
+    """Attach suite state and write results.json atomically."""
+    out["suites"][suite_name] = cur
+    write_json_atomic(path, out)
+
 
 # ---------------------------------------------------------------- http
 
@@ -48,52 +140,102 @@ def _headers(key):
         h["Authorization"] = f"Bearer {key}"
     return h
 
-def http_json(url, body, key, timeout=1800):
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=_headers(key))
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.load(r)
 
-def stream_chat(url, body, key, timeout=1800):
+def _run_with_retries(fn, retries=2, retry_backoff=1.0):
+    """Execute fn() with bounded exponential backoff on transient transport / HTTP errors."""
+    attempts = max(0, int(retries)) + 1
+    backoff = max(0.0, float(retry_backoff))
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRYABLE_STATUS_CODES or attempt >= attempts - 1:
+                raise
+            err = e
+            try:
+                e.close()
+            except Exception:
+                pass
+        except TRANSPORT_ERRORS as e:
+            if attempt >= attempts - 1:
+                raise
+            err = e
+        delay = backoff * (2 ** attempt)
+        print(
+            f"  [retry {attempt + 1}/{attempts - 1}] {type(err).__name__}: {err}"
+            f" (backoff {delay:.2f}s)",
+            file=sys.stderr,
+            flush=True,
+        )
+        if delay > 0:
+            time.sleep(delay)
+
+
+def http_json(url, body, key, timeout=1800, retries=2, retry_backoff=1.0):
+    payload = json.dumps(body).encode()
+    headers = _headers(key)
+
+    def _once():
+        req = urllib.request.Request(url, data=payload, headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.load(r)
+
+    return _run_with_retries(_once, retries=retries, retry_backoff=retry_backoff)
+
+
+def stream_chat(url, body, key, timeout=1800, retries=2, retry_backoff=1.0):
     """Streaming chat; returns timings + usage. First token = first non-empty delta."""
     body = dict(body)
     body["stream"] = True
     body.setdefault("stream_options", {"include_usage": True})
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=_headers(key))
-    t0 = time.monotonic()
-    first_t = None
-    usage = None
-    finish = None
-    parts = []
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        for raw in r:
-            line = raw.decode("utf-8", "replace").strip()
-            if not line.startswith("data:"):
-                continue
-            payload = line[5:].strip()
-            if payload == "[DONE]":
-                break
-            try:
-                obj = json.loads(payload)
-            except json.JSONDecodeError:
-                continue
-            if obj.get("usage"):
-                usage = obj["usage"]
-            ch = (obj.get("choices") or [{}])[0]
-            if ch.get("finish_reason"):
-                finish = ch["finish_reason"]
-            delta = ch.get("delta") or {}
-            piece = (delta.get("content") or delta.get("reasoning")
-                     or delta.get("reasoning_content") or "")
-            if piece and first_t is None:
-                first_t = time.monotonic()
-            if piece:
-                parts.append(piece)
-    t1 = time.monotonic()
-    if first_t is None:
-        raise RuntimeError("no output tokens received")
-    return {"ttft_s": round(first_t - t0, 4), "e2e_s": round(t1 - t0, 4),
-            "first_to_end_s": round(t1 - first_t, 4), "text": "".join(parts),
-            "usage": usage, "finish_reason": finish}
+    payload = json.dumps(body).encode()
+    headers = _headers(key)
+
+    def _once():
+        req = urllib.request.Request(url, data=payload, headers=headers)
+        t0 = time.monotonic()
+        first_t = None
+        usage = None
+        finish = None
+        parts = []
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            for raw in r:
+                line = raw.decode("utf-8", "replace").strip()
+                if not line.startswith("data:"):
+                    continue
+                data_str = line[5:].strip()
+                if data_str == "[DONE]":
+                    break
+                try:
+                    obj = json.loads(data_str)
+                except json.JSONDecodeError:
+                    continue
+                if not isinstance(obj, dict):
+                    continue
+                if obj.get("usage"):
+                    usage = obj["usage"]
+                ch = (obj.get("choices") or [{}])[0]
+                if not isinstance(ch, dict):
+                    continue
+                if ch.get("finish_reason"):
+                    finish = ch["finish_reason"]
+                delta = ch.get("delta") or {}
+                if not isinstance(delta, dict):
+                    continue
+                piece = (delta.get("content") or delta.get("reasoning")
+                         or delta.get("reasoning_content") or "")
+                if piece and first_t is None:
+                    first_t = time.monotonic()
+                if piece:
+                    parts.append(piece)
+        t1 = time.monotonic()
+        if first_t is None:
+            raise RuntimeError("no output tokens received")
+        return {"ttft_s": round(first_t - t0, 4), "e2e_s": round(t1 - t0, 4),
+                "first_to_end_s": round(t1 - first_t, 4), "text": "".join(parts),
+                "usage": usage, "finish_reason": finish}
+
+    return _run_with_retries(_once, retries=retries, retry_backoff=retry_backoff)
 
 def timings(r):
     u = r["usage"] or {}
@@ -112,18 +254,47 @@ def timings(r):
 
 # ---------------------------------------------------------------- corpus / cells
 
+def validate_corpus_dir(corpus_dir):
+    """Verify corpus_dir exists, is a directory, and has at least one non-empty .md file."""
+    p = Path(corpus_dir)
+    if not p.exists():
+        raise BenchInputError(f"corpus directory does not exist: {p}")
+    if not p.is_dir():
+        raise BenchInputError(f"corpus path is not a directory: {p}")
+    md_files = sorted(p.rglob("*.md"))
+    if not md_files:
+        raise BenchInputError(f"corpus directory contains no .md files: {p}")
+    has_text = False
+    for f in md_files:
+        try:
+            if f.read_text(errors="replace").strip():
+                has_text = True
+                break
+        except OSError as e:
+            raise BenchInputError(f"failed to read corpus file {f}: {e}") from e
+    if not has_text:
+        raise BenchInputError(f"corpus directory has no non-empty .md files: {p}")
+    return md_files
+
+
 def build_text(target_tokens, corpus_dir):
     """Assemble frozen corpus text until ~target_tokens (4 chars/token heuristic;
     actual prompt_tokens come from the server usage, never from this estimate)."""
+    md_files = validate_corpus_dir(corpus_dir)
     need = target_tokens * 4
     buf, total = [], 0
-    for f in sorted(Path(corpus_dir).rglob("*.md")):
+    for f in md_files:
         t = f.read_text(errors="replace")
+        if not t:
+            continue
         buf.append(t)
         total += len(t)
         if total >= need:
             break
-    return "\n\n".join(buf)[:need]
+    text = "\n\n".join(buf)[:need]
+    if not text.strip():
+        raise BenchInputError(f"corpus directory produced empty prompt text: {corpus_dir}")
+    return text
 
 CODE_P = ("Write a complete Python implementation of an LRU cache with threading locks "
           "and benchmarks.")
@@ -176,15 +347,29 @@ def tier_cells(tier, corpus_dir):
 
 # ---------------------------------------------------------------- speed
 
-def run_cell(name, prompt, max_tokens, n, key, url, model, expect_exact=None):
+def run_cell(name, prompt, max_tokens, n, key, url, model, expect_exact=None,
+             retries=2, retry_backoff=1.0):
     """1 warmup + n measured. expect_exact: runs whose completion_tokens differ are
     marked short=True and excluded from the median (standard §3.1)."""
     rows = []
+    warmup_error = None
     for i in range(n + 1):  # index 0 = warmup (discarded)
         entropy = f"[run-{i}-{os.urandom(4).hex()}] " if i > 0 else "[warmup] "
         body = {"model": model, "messages": [{"role": "user", "content": entropy + prompt}],
                 "max_tokens": max_tokens}
-        row = timings(stream_chat(url + "/chat/completions", body, key))
+        try:
+            row = timings(stream_chat(url + "/chat/completions", body, key,
+                                      retries=retries, retry_backoff=retry_backoff))
+        except REQUEST_ERRORS as e:
+            err = f"{type(e).__name__}: {e}"
+            if i == 0:
+                warmup_error = err
+                print(f"  [{name}] warmup WARNING: {err}", file=sys.stderr, flush=True)
+                continue
+            row = {"run": i, "short": False, "error": err}
+            rows.append(row)
+            print(f"  [{name}] run{i} ERROR: {err}", file=sys.stderr, flush=True)
+            continue
         row["run"] = i
         row["short"] = bool(expect_exact and row["completion_tokens"] != expect_exact)
         if i > 0:
@@ -192,14 +377,21 @@ def run_cell(name, prompt, max_tokens, n, key, url, model, expect_exact=None):
         print(f"  [{name}] run{i} pt={row['prompt_tokens']} ct={row['completion_tokens']} "
               f"ttft={row['ttft_s']} post1={row.get('post_first_rate')} e2e={row['e2e_s']}"
               f"{' SHORT' if row['short'] else ''}", flush=True)
-    good = [r for r in rows if not r["short"]]
+    good = [r for r in rows if not r.get("short") and not r.get("error")]
+    n_short = sum(1 for r in rows if r.get("short") and not r.get("error"))
+    n_error = sum(1 for r in rows if r.get("error"))
     med = {}
     for k in ("ttft_s", "e2e_s", "post_first_rate", "cold_input_rate", "tpot_s",
               "prompt_tokens", "completion_tokens"):
         vals = [r[k] for r in good if r.get(k) is not None]
         med[k] = round(statistics.median(vals), 4) if vals else None
-    return {"cell": name, "n": n, "n_valid": len(good), "n_short": len(rows) - len(good),
+    cell = {"cell": name, "n": n, "n_valid": len(good), "n_short": n_short,
             "median": med, "runs": rows}
+    if n_error:
+        cell["n_error"] = n_error
+    if warmup_error:
+        cell["warmup_error"] = warmup_error
+    return cell
 
 # ---------------------------------------------------------------- scoring helpers
 
@@ -241,40 +433,52 @@ def parse_tool_call(resp):
 # ---------------------------------------------------------------- suites
 
 def suite_sanity(args, key, out):
-    fixture = json.loads((FIXTURES / "sanity-12.json").read_text())
+    fixture = load_fixture(FIXTURES / "sanity-12.json")
+    retries = getattr(args, "retries", 2)
+    retry_backoff = getattr(args, "retry_backoff", 1.0)
     res = []
-    for c in fixture["items"]:
-        body = {"model": args.model, "temperature": 0, "max_tokens": 2048,
-                "messages": [{"role": "user", "content": c["content"]}]}
-        if c["kind"] == "tool":
-            body["tools"] = c["tools"]
-            body["tool_choice"] = "auto"
-        detail = ""
-        try:
-            r = http_json(args.url + "/chat/completions", body, key)
-            if c["kind"] == "json":
-                ok = eq_type(strict_json(r["choices"][0]["message"]["content"] or ""),
-                             c["expected"])
-            elif c["kind"] == "exact":
-                ok = (r["choices"][0]["message"]["content"] or "").strip() == c["expected"]
+    had_request_error = False
+    try:
+        for c in fixture["items"]:
+            body = {"model": args.model, "temperature": 0, "max_tokens": 2048,
+                    "messages": [{"role": "user", "content": c["content"]}]}
+            if c["kind"] == "tool":
+                body["tools"] = c["tools"]
+                body["tool_choice"] = "auto"
+            detail = ""
+            try:
+                r = http_json(args.url + "/chat/completions", body, key,
+                              retries=retries, retry_backoff=retry_backoff)
+                msg = r["choices"][0]["message"]
+            except REQUEST_ERRORS as e:
+                ok, detail = False, f"{type(e).__name__}: {e}"
+                had_request_error = True
             else:
-                name, call_args = parse_tool_call(r)
-                ok = name == c["expected"][0] and call_args == c["expected"][1]
-        except Exception as e:
-            ok, detail = False, f"{type(e).__name__}: {e}"
-        item = {"id": c["id"], "category": c["category"], "passed": ok}
-        if detail:
-            item["reason"] = detail
-        res.append(item)
-        print(f"  [{'PASS' if ok else 'FAIL'}] {c['id']} ({c['category']}) {detail[:60]}",
-              flush=True)
-    cats = {}
-    for cat in ("instruction", "retrieval", "tool_call"):
-        sub = [r for r in res if r["category"] == cat]
-        cats[cat] = {"passed": sum(r["passed"] for r in sub), "total": len(sub)}
-    out["cells"]["sanity"] = {"items": res, "passed": sum(r["passed"] for r in res),
-                              "total": len(res), "categories": cats,
-                              "note": "denominator is 12; skipped/failed count in denominator"}
+                try:
+                    if c["kind"] == "json":
+                        ok = eq_type(strict_json(msg["content"] or ""), c["expected"])
+                    elif c["kind"] == "exact":
+                        ok = (msg["content"] or "").strip() == c["expected"]
+                    else:
+                        name, call_args = parse_tool_call(r)
+                        ok = name == c["expected"][0] and call_args == c["expected"][1]
+                except Exception as e:
+                    ok, detail = False, f"{type(e).__name__}: {e}"
+            item = {"id": c["id"], "category": c["category"], "passed": ok}
+            if detail:
+                item["reason"] = detail
+            res.append(item)
+            print(f"  [{'PASS' if ok else 'FAIL'}] {c['id']} ({c['category']}) {detail[:60]}",
+                  flush=True)
+    finally:
+        cats = {}
+        for cat in ("instruction", "retrieval", "tool_call"):
+            sub = [r for r in res if r["category"] == cat]
+            cats[cat] = {"passed": sum(r["passed"] for r in sub), "total": len(sub)}
+        out["cells"]["sanity"] = {"items": res, "passed": sum(r["passed"] for r in res),
+                                  "total": len(res), "categories": cats,
+                                  "note": "denominator is 12; skipped/failed count in denominator"}
+    return had_request_error
 
 QUALITY_ITEMS = [
     ("arithmetic", "Return only the integer result of 137 * 29.", "3973"),
@@ -290,50 +494,80 @@ QUALITY_ITEMS = [
 ]
 
 def suite_quality(args, key, out):
+    retries = getattr(args, "retries", 2)
+    retry_backoff = getattr(args, "retry_backoff", 1.0)
     res = []
-    for name, q, expected in QUALITY_ITEMS:
-        body = {"model": args.model, "messages": [{"role": "user", "content": q}],
-                "temperature": 0, "max_tokens": 512}
-        r = http_json(args.url + "/chat/completions", body, key)
-        text = r["choices"][0]["message"]["content"] or ""
-        ok_str = expected.lower() in text.lower()
-        ok_sem = ok_str
-        try:
-            ok_sem = (eq_type(strict_json(text), json.loads(expected))
-                      if expected.startswith(("{", "[")) else ok_str)
-        except Exception:
-            pass
-        res.append({"item": name, "expected": expected, "passed_strict": ok_str,
-                    "passed_semantic": ok_sem, "answer": text.strip()[:200]})
-        print(f"  [{'PASS' if ok_str else ('SEM' if ok_sem else 'FAIL')}] {name}: "
-              f"{text.strip()[:80]!r}", flush=True)
-    out["cells"]["battery"] = {"items": res,
-                               "pass_strict": sum(r["passed_strict"] for r in res),
-                               "pass_semantic": sum(r["passed_semantic"] for r in res),
-                               "total": len(res),
-                               "note": "both scoring levels reported per standard §5.2"}
+    had_error = False
+    try:
+        for name, q, expected in QUALITY_ITEMS:
+            body = {"model": args.model, "messages": [{"role": "user", "content": q}],
+                    "temperature": 0, "max_tokens": 512}
+            try:
+                r = http_json(args.url + "/chat/completions", body, key,
+                              retries=retries, retry_backoff=retry_backoff)
+                text = r["choices"][0]["message"]["content"] or ""
+            except REQUEST_ERRORS as e:
+                err = f"{type(e).__name__}: {e}"
+                had_error = True
+                res.append({"item": name, "expected": expected, "passed_strict": False,
+                            "passed_semantic": False, "answer": "", "error": err})
+                print(f"  [ERROR] {name}: {err[:120]}", flush=True)
+                continue
+            ok_str = expected.lower() in text.lower()
+            ok_sem = ok_str
+            try:
+                ok_sem = (eq_type(strict_json(text), json.loads(expected))
+                          if expected.startswith(("{", "[")) else ok_str)
+            except Exception:
+                pass
+            res.append({"item": name, "expected": expected, "passed_strict": ok_str,
+                        "passed_semantic": ok_sem, "answer": text.strip()[:200]})
+            print(f"  [{'PASS' if ok_str else ('SEM' if ok_sem else 'FAIL')}] {name}: "
+                  f"{text.strip()[:80]!r}", flush=True)
+    finally:
+        out["cells"]["battery"] = {"items": res,
+                                   "pass_strict": sum(r["passed_strict"] for r in res),
+                                   "pass_semantic": sum(r["passed_semantic"] for r in res),
+                                   "total": len(res),
+                                   "note": "both scoring levels reported per standard §5.2"}
+    return had_error
 
 def suite_parity(args, key, out):
-    fixture = json.loads((FIXTURES / "parity-prompts.json").read_text())
+    fixture = load_fixture(FIXTURES / "parity-prompts.json")
+    retries = getattr(args, "retries", 2)
+    retry_backoff = getattr(args, "retry_backoff", 1.0)
     qs = fixture["items"][:args.parity_items]
     res = []
-    for item in qs:
-        body = {"model": args.model, "messages": [{"role": "user", "content": item["prompt"]}],
-                "temperature": 0, "max_tokens": 256}
-        r = http_json(args.url + "/chat/completions", body, key)
-        text = r["choices"][0]["message"]["content"] or ""
-        res.append({"id": item["id"], "prompt_sha256": item["sha256"],
-                    "output_sha256": hashlib.sha256(text.encode()).hexdigest(),
-                    "answer": text.strip()[:120]})
-        if (item["id"] + 1) % 20 == 0:
-            print(f"  parity {item['id'] + 1}/{len(qs)}", flush=True)
-    out["parity_label"] = os.environ.get("PARITY_LABEL", args.parity_label)
-    out["parity_items_requested"] = len(qs)
-    out["cells"]["parity"] = {"items": res}
+    had_error = False
+    try:
+        for item in qs:
+            body = {"model": args.model, "messages": [{"role": "user", "content": item["prompt"]}],
+                    "temperature": 0, "max_tokens": 256}
+            try:
+                r = http_json(args.url + "/chat/completions", body, key,
+                              retries=retries, retry_backoff=retry_backoff)
+                text = r["choices"][0]["message"]["content"] or ""
+            except REQUEST_ERRORS as e:
+                err = f"{type(e).__name__}: {e}"
+                had_error = True
+                res.append({"id": item["id"], "prompt_sha256": item["sha256"],
+                            "output_sha256": None, "answer": "", "error": err})
+                print(f"  [ERROR] parity {item['id']}: {err[:120]}", flush=True)
+                continue
+            res.append({"id": item["id"], "prompt_sha256": item["sha256"],
+                        "output_sha256": hashlib.sha256(text.encode()).hexdigest(),
+                        "answer": text.strip()[:120]})
+            if (item["id"] + 1) % 20 == 0:
+                print(f"  parity {item['id'] + 1}/{len(qs)}", flush=True)
+    finally:
+        out["parity_label"] = os.environ.get("PARITY_LABEL", args.parity_label)
+        out["parity_items_requested"] = len(qs)
+        out["cells"]["parity"] = {"items": res}
+    return had_error
 
 # ---------------------------------------------------------------- main
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--url", default=os.environ.get("BENCH_URL", "http://127.0.0.1:8000/v1"))
     ap.add_argument("--model", required=True)
@@ -346,12 +580,30 @@ def main():
     ap.add_argument("--parity-items", type=int, default=20)
     ap.add_argument("--parity-label", default="arm")
     ap.add_argument("--corpus", default=str(DEFAULT_CORPUS))
+    ap.add_argument("--retries", type=int, default=2)
+    ap.add_argument("--retry-backoff", type=float, default=1.0)
     ap.add_argument("--out", type=Path, required=True)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+
+    if args.retries < 0:
+        print(f"error: --retries must be >= 0 (got {args.retries})", file=sys.stderr)
+        return 1
+    if args.retry_backoff < 0:
+        print(f"error: --retry-backoff must be >= 0 (got {args.retry_backoff})", file=sys.stderr)
+        return 1
+
     key = args.api_key
-    args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / "results.json"
-    out = json.loads(path.read_text()) if path.exists() else {}
+
+    try:
+        out = load_results(path)
+        if args.suite == "speed":
+            validate_corpus_dir(args.corpus)
+    except BenchInputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+
+    args.out.mkdir(parents=True, exist_ok=True)
     out.setdefault("schema", 1)
     out.setdefault("tool", "arc-b65-llm-bench/run_bench.py")
     out.setdefault("protocol", "xenithium-standard-v1")
@@ -363,25 +615,44 @@ def main():
     cur = {"suite": args.suite, "tier": args.tier, "n": args.n,
            "cache_state": "cold per measured run (unique entropy prefix)", "cells": {}}
 
-    if args.suite == "speed":
-        cells = tier_cells(args.tier, args.corpus)
-        filt = set(args.cells.split(",")) if args.cells else None
-        for name, (prompt, mt, exact) in cells.items():
-            if filt and name not in filt:
-                continue
-            print(f"cell {name}", flush=True)
-            cur["cells"][name] = run_cell(name, prompt, mt, args.n, key, args.url,
-                                          args.model, expect_exact=exact)
-    elif args.suite == "sanity":
-        suite_sanity(args, key, cur)
-    elif args.suite == "quality":
-        suite_quality(args, key, cur)
-    else:
-        suite_parity(args, key, cur)
+    had_errors = False
+    try:
+        if args.suite == "speed":
+            cells = tier_cells(args.tier, args.corpus)
+            filt = set(args.cells.split(",")) if args.cells else None
+            for name, (prompt, mt, exact) in cells.items():
+                if filt and name not in filt:
+                    continue
+                print(f"cell {name}", flush=True)
+                cell = run_cell(
+                    name, prompt, mt, args.n, key, args.url, args.model,
+                    expect_exact=exact, retries=args.retries,
+                    retry_backoff=args.retry_backoff,
+                )
+                cur["cells"][name] = cell
+                if cell.get("n_error") or cell.get("warmup_error"):
+                    had_errors = True
+                save_checkpoint(path, out, args.suite, cur)
+        elif args.suite == "sanity":
+            had_errors = suite_sanity(args, key, cur)
+        elif args.suite == "quality":
+            had_errors = suite_quality(args, key, cur)
+        else:
+            had_errors = suite_parity(args, key, cur)
+    except BenchInputError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        if cur["cells"]:
+            save_checkpoint(path, out, args.suite, cur)
+            print(f"interrupted; saved partial results to {path}", file=sys.stderr, flush=True)
+        else:
+            print("interrupted before any results completed", file=sys.stderr, flush=True)
+        return 130
 
-    out["suites"][args.suite] = cur
-    path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
+    save_checkpoint(path, out, args.suite, cur)
     print("saved", path, flush=True)
+    return 1 if had_errors else 0
 
 if __name__ == "__main__":
     sys.exit(main())
