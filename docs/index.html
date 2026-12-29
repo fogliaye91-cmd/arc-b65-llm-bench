@@ -672,6 +672,85 @@
     .model-chart-head strong { color: var(--secondary); font-size: 0.92rem; }
     .model-chart-head span { font-size: 0.74rem; color: var(--text-muted); }
     .model-chart-box { position: relative; width: 100%; }
+
+    /* Chart accessibility fallback & expandable data tables */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .chart-a11y-details {
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-surface);
+    }
+    .chart-a11y-summary {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+      border-radius: 7px;
+      list-style-position: inside;
+    }
+    .chart-a11y-summary:hover {
+      background: var(--bg-subtle);
+    }
+    .chart-a11y-summary:focus,
+    .chart-a11y-summary:focus-visible {
+      outline: 2px solid var(--secondary);
+      outline-offset: 2px;
+    }
+    .chart-a11y-table-wrap {
+      overflow-x: auto;
+      border-top: 1px solid var(--border);
+      border-radius: 0 0 7px 7px;
+    }
+    .chart-a11y-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+      background: var(--bg-surface);
+    }
+    .chart-a11y-table thead th {
+      padding: 6px 8px;
+      font-size: 0.74rem;
+      color: var(--text-main);
+      cursor: default;
+    }
+    .chart-a11y-table thead th:hover {
+      background: var(--bg-subtle);
+    }
+    .chart-a11y-table tbody th[scope="row"],
+    .chart-a11y-table tbody td {
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+      color: var(--text-main);
+    }
+    .chart-a11y-table tbody th[scope="row"] {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .chart-a11y-table tbody td.num,
+    .chart-a11y-table thead th.num {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .chart-a11y-table tbody tr:last-child th[scope="row"],
+    .chart-a11y-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
     @media (max-width: 560px) {
       .model-charts { grid-template-columns: 1fr; }
     }
@@ -1021,6 +1100,26 @@
         trendSub: (m, n) => `${m} · 共 ${n} 次记录（Decode tok/s）`,
         legendDual: "2×B65 双卡", legendSingle: "1×B65 单卡",
         notMeasured: "未测",
+        chartTableToggle: (n) => `查看数据表（${n} 条）`,
+        chartTableCaptionBar: (model, metric) => `${model} ${metric} 基准测试数据表`,
+        chartTableCaptionTrend: (model) => `${model} 版本演进趋势数据表`,
+        chartColDate: "日期",
+        chartColGpu: "卡数",
+        chartColEngine: "引擎 / 版本",
+        chartColQuant: "量化",
+        chartColCtx: "上下文",
+        chartColDecode: "Decode (tok/s)",
+        chartColPrefill: "Prefill (tok/s)",
+        chartSummaryBar: (model, metric, count, topParts) =>
+          `${model} ${metric} 柱状图，共 ${count} 条记录${topParts.length ? `，最高：${topParts.join("，")}` : ""}；下方可展开数据表查看明细`,
+        chartSummaryTopDual: (v) => `2×B65 双卡 ${v} tok/s`,
+        chartSummaryTopSingle: (v) => `1×B65 单卡 ${v} tok/s`,
+        chartSummaryTrend: (model, count, deltaParts) =>
+          count
+            ? `${model} 版本演进折线图，共 ${count} 条记录${deltaParts.length ? `，Decode 变化：${deltaParts.join("；")}` : ""}；下方可展开数据表查看明细`
+            : `${model} 版本演进折线图，暂无记录`,
+        chartSummaryDeltaSeries: (label, first, last, delta) => `${label} 从 ${first} 到 ${last} tok/s（${delta} tok/s）`,
+        chartSummarySingleSeries: (label, val) => `${label} ${val} tok/s`,
         noRows: "没有匹配的测试记录",
         tagMeasured: "该轮实测", tagHistory: "历史轮次",
         promptCountSub: (n, total, e, m, h) => `当前 ${n} / ${total} 条 · 简单 ${e} · 普通 ${m} · 困难 ${h}`,
@@ -1077,6 +1176,26 @@
         trendSub: (m, n) => `${m} · ${n} records (Decode tok/s)`,
         legendDual: "2×B65 dual", legendSingle: "1×B65 single",
         notMeasured: "not measured",
+        chartTableToggle: (n) => `View data table (${n} rows)`,
+        chartTableCaptionBar: (model, metric) => `${model} ${metric} benchmark data table`,
+        chartTableCaptionTrend: (model) => `${model} version evolution trend data table`,
+        chartColDate: "Date",
+        chartColGpu: "Cards",
+        chartColEngine: "Engine / Version",
+        chartColQuant: "Quantization",
+        chartColCtx: "Context",
+        chartColDecode: "Decode (tok/s)",
+        chartColPrefill: "Prefill (tok/s)",
+        chartSummaryBar: (model, metric, count, topParts) =>
+          `${model} ${metric} bar chart with ${count} records${topParts.length ? `; top: ${topParts.join(", ")}` : ""}; expandable data table below`,
+        chartSummaryTopDual: (v) => `2×B65 dual ${v} tok/s`,
+        chartSummaryTopSingle: (v) => `1×B65 single ${v} tok/s`,
+        chartSummaryTrend: (model, count, deltaParts) =>
+          count
+            ? `${model} version trend line chart with ${count} records${deltaParts.length ? `; Decode change: ${deltaParts.join("; ")}` : ""}; expandable data table below`
+            : `${model} version trend line chart with no records`,
+        chartSummaryDeltaSeries: (label, first, last, delta) => `${label} ${first} to ${last} tok/s (${delta} tok/s)`,
+        chartSummarySingleSeries: (label, val) => `${label} ${val} tok/s`,
         noRows: "No matching records",
         tagMeasured: "measured this round", tagHistory: "historical round",
         promptCountSub: (n, total, e, m, h) => `Showing ${n} / ${total} · Easy ${e} · Medium ${m} · Hard ${h}`,
@@ -1349,10 +1468,91 @@
       }
     }
 
+    function buildSemanticChartTable(tableCaption, columns, rows, className) {
+      const table = document.createElement("table");
+      if (className) table.className = className;
+
+      if (tableCaption) {
+        const caption = document.createElement("caption");
+        caption.className = "sr-only";
+        caption.textContent = tableCaption;
+        table.appendChild(caption);
+      }
+
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      columns.forEach(col => {
+        const th = document.createElement("th");
+        th.setAttribute("scope", "col");
+        if (col.numeric) th.className = "num";
+        th.textContent = col.label;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = columns.length;
+        td.textContent = t("noRows");
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      } else {
+        rows.forEach(rowVals => {
+          const tr = document.createElement("tr");
+          rowVals.forEach((val, idx) => {
+            const cell = document.createElement(idx === 0 ? "th" : "td");
+            if (idx === 0) cell.setAttribute("scope", "row");
+            if (columns[idx] && columns[idx].numeric) cell.className = "num";
+            cell.textContent = val;
+            tr.appendChild(cell);
+          });
+          tbody.appendChild(tr);
+        });
+      }
+      table.appendChild(tbody);
+      return table;
+    }
+
+    function applyChartAccessibility({ canvas, chartBox, summaryText, toggleLabel, tableCaption, columns, rows }) {
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", summaryText);
+
+      // Populate .sr-only fallback DOM inside <canvas> for assistive tools that inspect canvas fallback content
+      canvas.textContent = "";
+      const fallback = document.createElement("div");
+      fallback.className = "sr-only";
+      const summaryP = document.createElement("p");
+      summaryP.textContent = summaryText;
+      fallback.appendChild(summaryP);
+      fallback.appendChild(buildSemanticChartTable(tableCaption, columns, rows, ""));
+      canvas.appendChild(fallback);
+
+      // Replace any previous expandable data table sibling to prevent duplicates on re-render
+      const nextEl = chartBox.nextElementSibling;
+      if (nextEl && nextEl.classList.contains("chart-a11y-details")) {
+        nextEl.remove();
+      }
+
+      const details = document.createElement("details");
+      details.className = "chart-a11y-details";
+      const summary = document.createElement("summary");
+      summary.className = "chart-a11y-summary";
+      summary.textContent = toggleLabel;
+      const wrap = document.createElement("div");
+      wrap.className = "chart-a11y-table-wrap";
+      wrap.appendChild(buildSemanticChartTable(tableCaption, columns, rows, "chart-a11y-table"));
+      details.append(summary, wrap);
+      chartBox.insertAdjacentElement("afterend", details);
+    }
+
     function renderBarChart() {
       const p = getActivePalette();
       const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
       const metricLabel = state.metric === "decode" ? "Decode (tok/s)" : "Prefill (tok/s)";
+      const metricShort = state.metric === "decode" ? "Decode" : "Prefill";
       const rows = getFilteredData().filter(r => r[metricKey] !== null);
       const container = document.getElementById("modelCharts");
 
@@ -1392,6 +1592,39 @@
         const colors = items.map(r => r.gpu_count === 2 ? p.dualBar : p.singleBar);
         const canvas = document.createElement("canvas");
         box.appendChild(canvas);
+
+        const dualItems = items.filter(r => r.gpu_count === 2);
+        const singleItems = items.filter(r => r.gpu_count === 1);
+        const topParts = [];
+        if (dualItems.length) topParts.push(t("chartSummaryTopDual", dualItems[0][metricKey].toFixed(1)));
+        if (singleItems.length) topParts.push(t("chartSummaryTopSingle", singleItems[0][metricKey].toFixed(1)));
+
+        const a11yColumns = [
+          { label: t("chartColDate") },
+          { label: t("chartColGpu") },
+          { label: t("chartColEngine") },
+          { label: t("chartColQuant") },
+          { label: t("chartColCtx") },
+          { label: state.metric === "decode" ? t("chartColDecode") : t("chartColPrefill"), numeric: true }
+        ];
+        const a11yRows = items.map(r => [
+          r.date || "—",
+          `${r.gpu_count}×B65`,
+          `${r.engine} ${trData(r.version || "")}`.trim(),
+          trData(r.quant || "—"),
+          trData(r.max_tested_ctx || "—"),
+          Number(r[metricKey]).toFixed(2)
+        ]);
+
+        applyChartAccessibility({
+          canvas,
+          chartBox: box,
+          summaryText: t("chartSummaryBar", model, metricShort, items.length, topParts),
+          toggleLabel: t("chartTableToggle", items.length),
+          tableCaption: t("chartTableCaptionBar", model, metricShort),
+          columns: a11yColumns,
+          rows: a11yRows
+        });
 
         barCharts.push(new Chart(canvas, {
           type: "bar",
@@ -1440,8 +1673,59 @@
 
       document.getElementById("trendSubtitle").textContent = t("trendSub", targetModel, rows.length);
 
+      const canvas = document.getElementById("lineChart");
+      const chartBox = canvas.parentElement;
+
+      const formatDeltaSeries = (seriesRows, label) => {
+        if (!seriesRows.length) return null;
+        if (seriesRows.length === 1) {
+          return t("chartSummarySingleSeries", label, seriesRows[0].decode_tps.toFixed(1));
+        }
+        const first = seriesRows[0].decode_tps;
+        const last = seriesRows[seriesRows.length - 1].decode_tps;
+        const diff = last - first;
+        const signed = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}`;
+        return t("chartSummaryDeltaSeries", label, first.toFixed(1), last.toFixed(1), signed);
+      };
+
+      const dualRows = rows.filter(r => r.gpu_count === 2 && r.decode_tps !== null);
+      const singleRows = rows.filter(r => r.gpu_count === 1 && r.decode_tps !== null);
+      const deltaParts = [
+        formatDeltaSeries(dualRows, t("legendDual")),
+        formatDeltaSeries(singleRows, t("legendSingle"))
+      ].filter(Boolean);
+
+      const trendColumns = [
+        { label: t("chartColDate") },
+        { label: t("chartColGpu") },
+        { label: t("chartColEngine") },
+        { label: t("chartColQuant") },
+        { label: t("chartColCtx") },
+        { label: t("chartColDecode"), numeric: true },
+        { label: t("chartColPrefill"), numeric: true }
+      ];
+      const trendRows = rows.map(r => [
+        r.date || "—",
+        `${r.gpu_count}×B65`,
+        `${r.engine} ${trData(r.version || "")}`.trim(),
+        trData(r.quant || "—"),
+        trData(r.max_tested_ctx || "—"),
+        r.decode_tps !== null && r.decode_tps !== undefined ? Number(r.decode_tps).toFixed(2) : t("notMeasured"),
+        r.prefill_tps !== null && r.prefill_tps !== undefined ? Number(r.prefill_tps).toFixed(1) : t("notMeasured")
+      ]);
+
+      applyChartAccessibility({
+        canvas,
+        chartBox,
+        summaryText: t("chartSummaryTrend", targetModel, rows.length, deltaParts),
+        toggleLabel: t("chartTableToggle", rows.length),
+        tableCaption: t("chartTableCaptionTrend", targetModel),
+        columns: trendColumns,
+        rows: trendRows
+      });
+
       if (lineChart) lineChart.destroy();
-      const ctx = document.getElementById("lineChart").getContext("2d");
+      const ctx = canvas.getContext("2d");
       lineChart = new Chart(ctx, {
         type: "line",
         data: {
