@@ -49,7 +49,7 @@ arc-b65-llm-bench/
 │   ├── assets/            # generated data.js / prompts.js (do not edit by hand)
 │   └── notes/             # LEDGER, TESTING-STANDARD, LESSONS-LEARNED, ROUND-NOTES
 ├── fixtures/              # frozen sanity-12 / parity-20 / corpus, protected by SHA256SUMS
-├── harness/               # run_bench.py, compile_report.py, build_site.py
+├── harness/               # run_bench.py, compile_report.py, build_site.py, validate_repo.py
 ├── profiles/              # hardware identity templates
 ├── prompts/               # diorama-100.json (102 prompts, only source)
 └── results/               # raw results, one directory per run_id
@@ -87,7 +87,10 @@ Daily maintenance after recording a new run:
 # 1) update data/summary.json
 python3 harness/build_site.py          # 2) regenerate docs/assets/{data,prompts}.js
 python3 harness/build_site.py --check  # 3) verify generated files are up to date
+python3 harness/validate_repo.py       # 4) run full local/CI validation suite
 ```
+
+`python3 harness/validate_repo.py` runs the exact check suite enforced by GitHub Actions CI on every push and pull request (compiling `harness/*.py`, parsing and validating JSON files, verifying `fixtures/SHA256SUMS`, and running `harness/build_site.py --check`).
 
 The harness depends only on the Python 3 standard library; no endpoints, keys or local paths are built in. `--tier B` runs the full 18-cell matrix and takes longer.
 
