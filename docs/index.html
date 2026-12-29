@@ -1082,6 +1082,8 @@
       return d === "简单" ? "Easy" : d === "普通" ? "Medium" : d === "困难" ? "Hard" : d;
     }
 
+    const esc = s => (s === null || s === undefined ? "" : String(s)).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+
     function applyLang() {
       document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
       document.title = LANG === "zh" ? "arc-b65-llm-bench · 交互式基准测试看板" : "arc-b65-llm-bench · Interactive Benchmark Dashboard";
@@ -1345,7 +1347,7 @@
         card.className = "model-chart-card";
         const head = document.createElement("div");
         head.className = "model-chart-head";
-        head.innerHTML = `<strong>${model}</strong><span>${t("barCount", items.length)} · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
+        head.innerHTML = `<strong>${esc(model)}</strong><span>${esc(t("barCount", items.length))} · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
         const box = document.createElement("div");
         box.className = "model-chart-box";
         box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
@@ -1501,21 +1503,21 @@
         const gpuBadge = r.gpu_count === 2
           ? `<span class="badge badge-dual">2×B65</span>`
           : `<span class="badge badge-single">1×B65</span>`;
-        const prefillStr = r.prefill_tps !== null ? `${Math.round(r.prefill_tps).toLocaleString()} <small style="color:var(--text-muted);font-weight:400">@${r.prefill_ctx}</small>` : `<span style="color:var(--text-muted)">—</span>`;
-        const ttftStr = r.ttft_short_ms !== null ? `${r.ttft_short_ms} ms` : `<span style="color:var(--text-muted)">—</span>`;
-        const tagHtml = r.tag ? `<span class="badge-star" title="${r.tag === '★' ? t('tagMeasured') : t('tagHistory')}">${r.tag}</span>` : "";
+        const prefillStr = r.prefill_tps != null ? `${Math.round(r.prefill_tps).toLocaleString()} <small style="color:var(--text-muted);font-weight:400">@${esc(r.prefill_ctx)}</small>` : `<span style="color:var(--text-muted)">—</span>`;
+        const ttftStr = r.ttft_short_ms != null ? `${esc(r.ttft_short_ms)} ms` : `<span style="color:var(--text-muted)">—</span>`;
+        const tagHtml = r.tag ? `<span class="badge-star" title="${esc(r.tag === '★' ? t('tagMeasured') : t('tagHistory'))}">${esc(r.tag)}</span>` : "";
 
         return `
           <tr>
-            <td style="white-space:nowrap">${r.date}</td>
-            <td><strong>${r.model}</strong>${tagHtml}</td>
+            <td style="white-space:nowrap">${esc(r.date)}</td>
+            <td><strong>${esc(r.model)}</strong>${tagHtml}</td>
             <td>${gpuBadge}</td>
-            <td>${r.engine} <span style="color:var(--text-muted)">${trData(r.version)}</span></td>
-            <td style="max-width:210px;font-size:0.79rem;color:var(--text-muted)">${trData(r.quant)}</td>
+            <td>${esc(r.engine)} <span style="color:var(--text-muted)">${esc(trData(r.version))}</span></td>
+            <td style="max-width:210px;font-size:0.79rem;color:var(--text-muted)">${esc(trData(r.quant))}</td>
             <td class="num">${r.decode_tps.toFixed(2)}</td>
             <td class="num" style="white-space:nowrap">${prefillStr}</td>
-            <td class="num" title="${trData(r.ttft_detail)}">${ttftStr}</td>
-            <td style="white-space:nowrap;font-size:0.79rem;color:var(--text-muted)">${trData(r.max_tested_ctx)}</td>
+            <td class="num" title="${esc(trData(r.ttft_detail))}">${ttftStr}</td>
+            <td style="white-space:nowrap;font-size:0.79rem;color:var(--text-muted)">${esc(trData(r.max_tested_ctx))}</td>
           </tr>
         `;
       }).join("");
@@ -1536,7 +1538,6 @@
     // ===== 微缩场景题库 =====
     const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
     let pState = { diff: "all", q: "", current: null, activePage: "bench" };
-    const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
     function promptToast(msg) {
       const t = document.getElementById("promptToast");
@@ -1570,7 +1571,7 @@
           <span class="no">${esc(p.no)}</span>
           <span class="t">${esc(p.title)}</span>
           <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
-          <span class="sz">${t("charsLabel", p.chars)}</span>
+          <span class="sz">${esc(t("charsLabel", p.chars))}</span>
         </button>`).join("");
       list.querySelectorAll(".prompt-item").forEach(btn =>
         btn.addEventListener("click", () => selectPrompt(btn.dataset.no, { copy: true })));
@@ -1584,8 +1585,8 @@
         <h3>${esc(p.no)} · ${esc(p.title)}</h3>
         <div class="prompt-meta">
           <span>${t("metaDifficulty")} <b>${esc(diffLabel(p.difficulty))}</b></span>
-          <span>${t("metaBody")} <b>${p.chars}</b> ${t("metaChars")}</span>
-          <span><b>${p.paragraphs}</b> ${t("metaParas")}</span>
+          <span>${t("metaBody")} <b>${esc(p.chars)}</b> ${t("metaChars")}</span>
+          <span><b>${esc(p.paragraphs)}</b> ${t("metaParas")}</span>
           ${p.source ? `<span>${t("metaSource")} <b>${esc(p.source)}</b></span>` : ""}
         </div>
         <div class="prompt-actions">
