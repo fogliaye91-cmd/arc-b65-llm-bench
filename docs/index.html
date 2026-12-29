@@ -43,6 +43,32 @@
       padding: 24px 20px 64px;
     }
 
+    /* Skip Link */
+    .skip-link {
+      position: fixed;
+      top: -120px;
+      left: 16px;
+      z-index: 1000;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: var(--text-main);
+      color: var(--bg-surface);
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      transition: top 0.15s ease;
+    }
+    .skip-link:focus,
+    .skip-link:focus-visible {
+      top: 12px;
+      outline: 2px solid var(--bg-surface);
+      outline-offset: 2px;
+    }
+    #main-content:focus:not(:focus-visible) {
+      outline: none;
+    }
+
     /* Header */
     header {
       display: flex;
@@ -658,17 +684,18 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content" data-i18n="skipToMain">跳转到主要内容</a>
   <div class="container">
     <header>
       <div class="title-group">
-        <h1><span class="title-dot"></span>arc-b65-llm-bench</h1>
+        <h1><span class="title-dot" aria-hidden="true"></span>arc-b65-llm-bench</h1>
         <p class="subtitle" data-i18n="subtitle">2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板</p>
       </div>
 
       <div class="header-tools">
         <div class="lang-switch" id="langSwitch" aria-label="Language">
-          <button class="lang-btn" data-lang="zh">中文</button>
-          <button class="lang-btn" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="zh" lang="zh-CN">中文</button>
+          <button class="lang-btn" data-lang="en" lang="en">EN</button>
         </div>
         <div class="palette-bar" id="paletteBar" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
       </div>
@@ -679,6 +706,7 @@
       <button class="page-tab" data-page="prompts" data-i18n="tabPrompts">微缩场景题库</button>
     </nav>
 
+    <main id="main-content" tabindex="-1">
     <div id="page-bench">
     <section class="kpi-grid">
       <div class="kpi-card">
@@ -831,6 +859,7 @@
         <span data-i18n-html="promptsFoot2">数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段</span>
       </div>
     </div>
+    </main>
   </div>
 
   <div class="prompt-toast" id="promptToast" role="status" aria-live="polite"></div>
@@ -949,6 +978,7 @@
 
     const I18N = {
       zh: {
+        skipToMain: "跳转到主要内容",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
         paletteAria: "配色方案切换",
         navAria: "页面切换",
@@ -1003,6 +1033,7 @@
         copyFail: "复制失败，请手动选中正文"
       },
       en: {
+        skipToMain: "Skip to main content",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
         paletteAria: "Palette switcher",
         navAria: "Page tabs",
@@ -1570,7 +1601,7 @@
       list.innerHTML = rows.map(p => `
         <button class="prompt-item${pState.current === p.no ? " active" : ""}" data-no="${esc(p.no)}">
           <span class="no">${esc(p.no)}</span>
-          <span class="t">${esc(p.title)}</span>
+          <span class="t" lang="zh-CN">${esc(p.title)}</span>
           <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
           <span class="sz">${esc(t("charsLabel", p.chars))}</span>
         </button>`).join("");
@@ -1583,7 +1614,7 @@
       const box = document.getElementById("promptDetail");
       if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">${t("selectPrompt")}</p>`; return; }
       box.innerHTML = `
-        <h3>${esc(p.no)} · ${esc(p.title)}</h3>
+        <h3 lang="zh-CN">${esc(p.no)} · ${esc(p.title)}</h3>
         <div class="prompt-meta">
           <span>${t("metaDifficulty")} <b>${esc(diffLabel(p.difficulty))}</b></span>
           <span>${t("metaBody")} <b>${esc(p.chars)}</b> ${t("metaChars")}</span>
@@ -1595,7 +1626,7 @@
           <button id="prevPromptBtn">${t("prevPrompt")}</button>
           <button id="nextPromptBtn">${t("nextPrompt")}</button>
         </div>
-        <pre class="prompt-body">${esc(p.prompt)}</pre>`;
+        <pre class="prompt-body" lang="zh-CN">${esc(p.prompt)}</pre>`;
       document.getElementById("copyPromptBtn").addEventListener("click", () => copyPrompt(p));
       document.getElementById("prevPromptBtn").addEventListener("click", () => stepPrompt(-1));
       document.getElementById("nextPromptBtn").addEventListener("click", () => stepPrompt(1));
