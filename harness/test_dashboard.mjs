@@ -124,6 +124,42 @@ class FakeElement {
     }
   }
 
+  get parentElement() {
+    return this.parentNode;
+  }
+
+  get nextElementSibling() {
+    if (!this.parentNode) return null;
+    const idx = this.parentNode.children.indexOf(this);
+    if (idx < 0 || idx + 1 >= this.parentNode.children.length) return null;
+    return this.parentNode.children[idx + 1];
+  }
+
+  insertAdjacentElement(position, element) {
+    if (!element) return null;
+    if (position === "afterend") {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx < 0) return null;
+      element.parentNode = this.parentNode;
+      this.parentNode.children.splice(idx + 1, 0, element);
+      return element;
+    }
+    if (position === "beforeend") {
+      return this.appendChild(element);
+    }
+    return element;
+  }
+
+  closest(selector) {
+    let cur = this;
+    while (cur) {
+      if (matchesSimple(cur, selector)) return cur;
+      cur = cur.parentNode;
+    }
+    return null;
+  }
+
   remove() {
     if (this.parentNode) {
       const idx = this.parentNode.children.indexOf(this);
@@ -287,7 +323,9 @@ function buildMockDocument() {
   // Charts
   body.appendChild(make("div", { id: "modelCharts" }));
   body.appendChild(make("div", { id: "trendSubtitle" }));
-  body.appendChild(make("canvas", { id: "lineChart" }));
+  const lineChartBox = make("div", { classes: ["chart-box"] });
+  lineChartBox.appendChild(make("canvas", { id: "lineChart" }));
+  body.appendChild(lineChartBox);
 
   // Table
   const thead = make("thead");
@@ -304,7 +342,9 @@ function buildMockDocument() {
     "max_tested_ctx",
   ]) {
     const th = make("th", { dataset: { sort: key } });
-    th.appendChild(make("span", { classes: ["sort-ind"] }));
+    const sortBtn = make("button", { classes: ["sort-btn"] });
+    sortBtn.appendChild(make("span", { classes: ["sort-ind"] }));
+    th.appendChild(sortBtn);
     tr.appendChild(th);
   }
   thead.appendChild(tr);
@@ -679,8 +719,8 @@ function runSuite() {
   assert.equal(paletteSwitch.renderLineChart, 1, "Palette switch must update #lineChart once");
   assert.equal(paletteSwitch.newChartLine, 1, "Palette switch must recreate #lineChart once");
   assert.equal(paletteSwitch.newChartBar, 11, "Palette switch must recreate all 11 bar charts");
-  assert.equal(palette02LineConfig.data.datasets[0].borderColor, "#2BB5A6", "Line chart should use palette 02 dualBar color");
-  assert.equal(palette02BarConfig.data.datasets[0].backgroundColor[0], "#2BB5A6", "Bar chart should use palette 02 dualBar color");
+  assert.equal(palette02LineConfig.data.datasets[0].borderColor, "#2EC4B3", "Line chart should use palette 02 dualBar color");
+  assert.equal(palette02BarConfig.data.datasets[0].backgroundColor[0], "#2EC4B3", "Bar chart should use palette 02 dualBar color");
 
   // Language switch
   assert.equal(langSwitch.renderLineChart, 1, "Language switch must update #lineChart once");
