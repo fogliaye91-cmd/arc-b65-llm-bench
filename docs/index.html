@@ -26,6 +26,7 @@
       --dual-bar: #15294A;
       --single-bar: #476E96;
       --accent-soft: rgba(255, 36, 20, 0.12);
+      --focus-ring: #15294A;
     }
 
     * { box-sizing: border-box; }
@@ -266,7 +267,7 @@
       padding: 6px 13px;
       border-radius: 7px;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .seg-btn.active {
@@ -281,7 +282,6 @@
       background: var(--bg-surface);
       color: var(--text-main);
       font-size: 0.84rem;
-      outline: none;
     }
 
     select:focus, input[type="search"]:focus {
@@ -504,7 +504,7 @@
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
     .action-btn:hover {
@@ -580,7 +580,6 @@
       font-size: 0.86rem;
       font-family: inherit;
     }
-    .prompt-toolbar input:focus { outline: 2px solid var(--secondary); outline-offset: 1px; }
     .prompt-layout {
       display: grid;
       grid-template-columns: minmax(260px, 340px) 1fr;
@@ -594,6 +593,7 @@
     .prompt-list {
       max-height: 620px;
       overflow-y: auto;
+      padding: 6px;
       border-right: 1px solid var(--border);
       background: var(--bg-subtle);
     }
@@ -817,6 +817,50 @@
       .prompt-detail { max-height: none; padding: 16px; }
       .prompt-rule { width: 100%; }
     }
+
+    /* Shared keyboard focus-visible indicator (WCAG 2.2 SC 2.4.7 / C40) */
+    a:not(.skip-link):focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    .page-tab:focus-visible,
+    .seg-btn:focus-visible,
+    .lang-btn:focus-visible,
+    .palette-btn:focus-visible,
+    .action-btn:focus-visible,
+    .prompt-item:focus-visible,
+    .prompt-actions button:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--bg-surface);
+      position: relative;
+      z-index: 1;
+    }
+
+    .palette-btn.active:focus-visible {
+      box-shadow: 0 0 0 2px var(--bg-surface), 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    .prompt-item.active:focus-visible {
+      box-shadow: inset 3px 0 0 var(--accent), 0 0 0 2px var(--bg-surface);
+    }
+
+    @media (forced-colors: active) {
+      a:focus-visible,
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      .page-tab:focus-visible,
+      .seg-btn:focus-visible,
+      .lang-btn:focus-visible,
+      .palette-btn:focus-visible,
+      .action-btn:focus-visible,
+      .prompt-item:focus-visible,
+      .prompt-actions button:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1024,7 +1068,8 @@
         textMuted: "#364E70",
         border: "#C3DDF0",
         dualBar: "#1A45B8",
-        singleBar: "#1D75B3"
+        singleBar: "#1D75B3",
+        focusRing: "#1A45B8"
       },
       {
         id: "02",
@@ -1043,7 +1088,8 @@
         textMuted: "#A8CFCB",
         border: "#22635D",
         dualBar: "#2EC4B3",
-        singleBar: "#8BE5DA"
+        singleBar: "#8BE5DA",
+        focusRing: "#5CE1D3"
       },
       {
         id: "03",
@@ -1062,7 +1108,8 @@
         textMuted: "#335243",
         border: "#BCD9C5",
         dualBar: "#1A47B8",
-        singleBar: "#227A3B"
+        singleBar: "#227A3B",
+        focusRing: "#1A47B8"
       },
       {
         id: "04",
@@ -1081,7 +1128,8 @@
         textMuted: "#3B4F66",
         border: "#CBD6E2",
         dualBar: "#15294A",
-        singleBar: "#476E96"
+        singleBar: "#476E96",
+        focusRing: "#15294A"
       },
       {
         id: "05",
@@ -1100,7 +1148,8 @@
         textMuted: "#30544C",
         border: "#B7E0CE",
         dualBar: "#0E3B32",
-        singleBar: "#267A61"
+        singleBar: "#267A61",
+        focusRing: "#0E3B32"
       },
       {
         id: "06",
@@ -1119,7 +1168,8 @@
         textMuted: "#3E4C66",
         border: "#CFD6E3",
         dualBar: "#122347",
-        singleBar: "#C44206"
+        singleBar: "#C44206",
+        focusRing: "#122347"
       },
       {
         id: "07",
@@ -1138,7 +1188,8 @@
         textMuted: "#39526B",
         border: "#C0D8EC",
         dualBar: "#0267B3",
-        singleBar: "#2E7AB8"
+        singleBar: "#2E7AB8",
+        focusRing: "#006BB8"
       }
     ];
 
@@ -1415,6 +1466,7 @@
       root.setProperty("--dual-bar", p.dualBar);
       root.setProperty("--single-bar", p.singleBar);
       root.setProperty("--accent-soft", p.accentSoft || hexToRgba(p.accent, 0.14));
+      root.setProperty("--focus-ring", p.focusRing);
 
       document.querySelectorAll(".palette-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.id === id);
