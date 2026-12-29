@@ -46,6 +46,15 @@
       padding: 24px 20px 64px;
     }
 
+    /* Focus styles for keyboard navigation */
+    button:focus-visible,
+    select:focus-visible,
+    input:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--secondary-text);
+      outline-offset: 2px;
+    }
+
     /* Skip Link */
     .skip-link {
       position: fixed;
@@ -282,7 +291,6 @@
       background: var(--bg-surface);
       color: var(--text-main);
       font-size: 0.84rem;
-      outline: none;
     }
 
     select:focus, input[type="search"]:focus {
@@ -585,6 +593,7 @@
       transition: background 0.12s;
     }
     .prompt-item:hover { background: var(--bg-surface); }
+    .prompt-item:focus-visible { outline-offset: -2px; }
     .prompt-item.active { background: var(--bg-surface); box-shadow: inset 3px 0 0 var(--accent-text); }
     .prompt-item .no {
       color: var(--accent-text);
@@ -799,21 +808,21 @@
       </div>
 
       <div class="header-tools">
-        <div class="lang-switch" id="langSwitch" aria-label="Language">
-          <button class="lang-btn" data-lang="zh" lang="zh-CN">中文</button>
-          <button class="lang-btn" data-lang="en" lang="en">EN</button>
+        <div class="lang-switch" id="langSwitch" role="group" aria-label="语言切换" data-i18n-aria="langSwitchAria">
+          <button type="button" class="lang-btn" data-lang="zh" lang="zh-CN" aria-pressed="true">中文</button>
+          <button type="button" class="lang-btn" data-lang="en" lang="en" aria-pressed="false">EN</button>
         </div>
-        <div class="palette-bar" id="paletteBar" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
+        <div class="palette-bar" id="paletteBar" role="group" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
       </div>
     </header>
 
-    <nav class="page-tabs" aria-label="页面切换" data-i18n-aria="navAria">
-      <button class="page-tab active" data-page="bench" data-i18n="tabBench">基准看板</button>
-      <button class="page-tab" data-page="prompts" data-i18n="tabPrompts">微缩场景题库</button>
-    </nav>
+    <div class="page-tabs" role="tablist" aria-label="页面切换" data-i18n-aria="navAria">
+      <button type="button" class="page-tab active" id="tab-bench" role="tab" aria-selected="true" aria-controls="page-bench" tabindex="0" data-page="bench" data-i18n="tabBench">基准看板</button>
+      <button type="button" class="page-tab" id="tab-prompts" role="tab" aria-selected="false" aria-controls="page-prompts" tabindex="-1" data-page="prompts" data-i18n="tabPrompts">微缩场景题库</button>
+    </div>
 
     <main id="main-content" tabindex="-1">
-    <div id="page-bench">
+    <div id="page-bench" role="tabpanel" aria-labelledby="tab-bench">
     <section class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label" data-i18n="kpiMaxDecode">当前筛选最高 Decode</div>
@@ -839,17 +848,17 @@
 
     <section class="controls-card">
       <div class="control-group">
-        <div class="segmented" id="gpuFilter">
-          <button class="seg-btn active" data-gpu="all" data-i18n="gpuAll">全部卡数</button>
-          <button class="seg-btn" data-gpu="1" data-i18n="gpu1">1×B65 单卡</button>
-          <button class="seg-btn" data-gpu="2" data-i18n="gpu2">2×B65 双卡</button>
+        <div class="segmented" id="gpuFilter" role="group" aria-label="按显卡数量筛选" data-i18n-aria="gpuFilterAria">
+          <button type="button" class="seg-btn active" data-gpu="all" aria-pressed="true" data-i18n="gpuAll">全部卡数</button>
+          <button type="button" class="seg-btn" data-gpu="1" aria-pressed="false" data-i18n="gpu1">1×B65 单卡</button>
+          <button type="button" class="seg-btn" data-gpu="2" aria-pressed="false" data-i18n="gpu2">2×B65 双卡</button>
         </div>
 
-        <select id="modelFilter">
+        <select id="modelFilter" aria-label="按模型筛选" data-i18n-aria="modelFilterAria">
           <option value="all" data-i18n="optAllModels">全部模型</option>
         </select>
 
-        <select id="engineFilter">
+        <select id="engineFilter" aria-label="按引擎筛选" data-i18n-aria="engineFilterAria">
           <option value="all" data-i18n="optAllEngines">全部引擎</option>
         </select>
       </div>
@@ -859,7 +868,7 @@
           <input type="checkbox" id="latestOnly" />
           <span data-i18n="latestOnly">仅看各模型+卡数最新最优</span>
         </label>
-        <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." data-i18n-placeholder="searchPlaceholder" />
+        <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." aria-label="搜索基准测试记录" data-i18n-placeholder="searchPlaceholder" data-i18n-aria="searchInputAria" />
       </div>
     </section>
 
@@ -870,9 +879,9 @@
             <h2 class="panel-title" data-i18n="barTitle">速度横评（按模型独立分图）</h2>
             <div class="panel-subtitle" data-i18n="barSub">每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本</div>
           </div>
-          <div class="segmented" id="metricToggle">
-            <button class="seg-btn active" data-metric="decode">Decode (tok/s)</button>
-            <button class="seg-btn" data-metric="prefill">Prefill (tok/s)</button>
+          <div class="segmented" id="metricToggle" role="group" aria-label="切换图表指标" data-i18n-aria="metricToggleAria">
+            <button type="button" class="seg-btn active" data-metric="decode" aria-pressed="true">Decode (tok/s)</button>
+            <button type="button" class="seg-btn" data-metric="prefill" aria-pressed="false">Prefill (tok/s)</button>
           </div>
         </div>
         <div class="model-charts" id="modelCharts"></div>
@@ -884,7 +893,7 @@
             <h2 class="panel-title" data-i18n="trendTitle">版本演进趋势</h2>
             <div class="panel-subtitle" id="trendSubtitle" data-i18n="trendSubDefault">按日期追踪同模型在引擎迭代中的 Decode 变化</div>
           </div>
-          <select id="trendModelSelect"></select>
+          <select id="trendModelSelect" aria-label="选择版本演进趋势模型" data-i18n-aria="trendModelAria"></select>
         </div>
         <div class="chart-box">
           <canvas id="lineChart"></canvas>
@@ -898,7 +907,7 @@
           <h2 class="panel-title" id="benchTableTitle" data-i18n="tableTitle">明细表（点击表头排序）</h2>
           <div class="panel-subtitle" data-i18n="tableSub">精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求</div>
         </div>
-        <button class="action-btn" id="exportJsonBtn" data-i18n="exportBtn">导出当前筛选 JSON</button>
+        <button type="button" class="action-btn" id="exportJsonBtn" data-i18n="exportBtn">导出当前筛选 JSON</button>
       </div>
 
       <div class="table-wrap" tabindex="0" role="region" aria-labelledby="benchTableTitle">
@@ -927,7 +936,7 @@
     </section>
     </div>
 
-    <div id="page-prompts" hidden>
+    <div id="page-prompts" role="tabpanel" aria-labelledby="tab-prompts" hidden>
       <section class="panel">
         <div class="panel-header">
           <div>
@@ -937,11 +946,11 @@
           <span class="prompt-rule" id="promptRule"></span>
         </div>
         <div class="prompt-toolbar">
-          <div class="segmented" id="diffFilter">
-            <button class="seg-btn active" data-diff="all" data-i18n="diffAll">全部</button>
-            <button class="seg-btn" data-diff="简单" data-i18n="diffEasy">简单</button>
-            <button class="seg-btn" data-diff="普通" data-i18n="diffMid">普通</button>
-            <button class="seg-btn" data-diff="困难" data-i18n="diffHard">困难</button>
+          <div class="segmented" id="diffFilter" role="group" aria-label="按提示词难度筛选" data-i18n-aria="diffFilterAria">
+            <button type="button" class="seg-btn active" data-diff="all" aria-pressed="true" data-i18n="diffAll">全部</button>
+            <button type="button" class="seg-btn" data-diff="简单" aria-pressed="false" data-i18n="diffEasy">简单</button>
+            <button type="button" class="seg-btn" data-diff="普通" aria-pressed="false" data-i18n="diffMid">普通</button>
+            <button type="button" class="seg-btn" data-diff="困难" aria-pressed="false" data-i18n="diffHard">困难</button>
           </div>
           <input type="search" id="promptSearch" placeholder="搜索标题 / 编号 / 正文 / 来源…" aria-label="搜索提示词" data-i18n-placeholder="promptSearchPlaceholder" data-i18n-aria="promptSearchAria" />
         </div>
@@ -953,7 +962,7 @@
             <h2 class="panel-title" data-i18n="promptDetailTitle">提示词明细</h2>
             <div class="panel-subtitle" id="promptCountSub">—</div>
           </div>
-          <button class="action-btn" id="exportPromptsBtn" data-i18n="exportPromptsBtn">导出当前筛选 JSON</button>
+          <button type="button" class="action-btn" id="exportPromptsBtn" data-i18n="exportPromptsBtn">导出当前筛选 JSON</button>
         </div>
         <div class="prompt-layout">
           <aside class="prompt-list" id="promptList" aria-label="提示词列表" data-i18n-aria="promptListAria"></aside>
@@ -976,6 +985,7 @@
       {
         id: "01",
         name: "轻盈空灵",
+        nameEn: "Airy Ethereal",
         primary: "#BDE4FC",
         secondary: "#1A45B8",
         secondaryText: "#1A45B8",
@@ -995,6 +1005,7 @@
       {
         id: "02",
         name: "深瞳精密",
+        nameEn: "Deep Precision",
         primary: "#0F524C",
         secondary: "#28AD9E",
         secondaryText: "#6AE8D9",
@@ -1014,6 +1025,7 @@
       {
         id: "03",
         name: "复古鲜活",
+        nameEn: "Retro Vivid",
         primary: "#BFE8CA",
         secondary: "#1A47B8",
         secondaryText: "#1A47B8",
@@ -1033,6 +1045,7 @@
       {
         id: "04",
         name: "极简冷峻",
+        nameEn: "Minimal Slate",
         primary: "#D2E2EE",
         secondary: "#15294A",
         secondaryText: "#15294A",
@@ -1052,6 +1065,7 @@
       {
         id: "05",
         name: "硬核潮流",
+        nameEn: "Hardcore Trend",
         primary: "#CBF1E0",
         secondary: "#0E3B32",
         secondaryText: "#0E3B32",
@@ -1071,6 +1085,7 @@
       {
         id: "06",
         name: "炽热冷曜",
+        nameEn: "Fiery Obsidian",
         primary: "#FFD6BF",
         secondary: "#122347",
         secondaryText: "#122347",
@@ -1090,6 +1105,7 @@
       {
         id: "07",
         name: "清新明快",
+        nameEn: "Fresh Bright",
         primary: "#CFE5F7",
         secondary: "#0267B3",
         secondaryText: "#025A9E",
@@ -1114,8 +1130,17 @@
       zh: {
         skipToMain: "跳转到主要内容",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
+        langSwitchAria: "语言切换",
         paletteAria: "配色方案切换",
+        paletteBtnAria: (id, name) => `配色方案 ${id}：${name}`,
         navAria: "页面切换",
+        gpuFilterAria: "按显卡数量筛选",
+        modelFilterAria: "按模型筛选",
+        engineFilterAria: "按引擎筛选",
+        searchInputAria: "搜索基准测试记录",
+        metricToggleAria: "切换图表指标",
+        trendModelAria: "选择版本演进趋势模型",
+        diffFilterAria: "按提示词难度筛选",
         tabBench: "基准看板",
         tabPrompts: "微缩场景题库",
         kpiMaxDecode: "当前筛选最高 Decode",
@@ -1189,8 +1214,17 @@
       en: {
         skipToMain: "Skip to main content",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
+        langSwitchAria: "Language switcher",
         paletteAria: "Palette switcher",
+        paletteBtnAria: (id, name) => `Color palette ${id}: ${name}`,
         navAria: "Page tabs",
+        gpuFilterAria: "Filter by GPU count",
+        modelFilterAria: "Filter by model",
+        engineFilterAria: "Filter by engine",
+        searchInputAria: "Search benchmark records",
+        metricToggleAria: "Select chart metric",
+        trendModelAria: "Select model for version evolution trend",
+        diffFilterAria: "Filter prompts by difficulty",
         tabBench: "Benchmark",
         tabPrompts: "Diorama Prompts",
         kpiMaxDecode: "Top Decode in filter",
@@ -1290,6 +1324,45 @@
 
     const esc = s => (s === null || s === undefined ? "" : String(s)).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
+    function syncPressedGroup(buttons, isActive) {
+      const list = typeof buttons === "string" ? document.querySelectorAll(buttons) : buttons;
+      list.forEach(btn => {
+        const active = typeof isActive === "function" ? Boolean(isActive(btn)) : btn === isActive;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+
+    function syncTabGroup(tabs, activePage, { focus = false } = {}) {
+      const list = Array.from(typeof tabs === "string" ? document.querySelectorAll(tabs) : tabs);
+      list.forEach(tab => {
+        const isActive = tab.dataset.page === activePage;
+        tab.classList.toggle("active", isActive);
+        tab.setAttribute("aria-selected", isActive ? "true" : "false");
+        tab.tabIndex = isActive ? 0 : -1;
+        const panelId = tab.getAttribute("aria-controls");
+        const panel = panelId ? document.getElementById(panelId) : null;
+        if (panel) panel.hidden = !isActive;
+        if (isActive && focus) tab.focus();
+      });
+    }
+
+    function setChartA11yLabel(canvas, summaryText) {
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", summaryText);
+    }
+
+    function updatePaletteLabels() {
+      document.querySelectorAll(".palette-btn").forEach(btn => {
+        const p = PALETTES.find(item => item.id === btn.dataset.id);
+        if (!p) return;
+        const labelName = LANG === "en" ? p.nameEn : p.name;
+        const ariaLabel = t("paletteBtnAria", p.id, labelName);
+        btn.setAttribute("aria-label", ariaLabel);
+        btn.title = `${ariaLabel} (60% ${p.primary} / 30% ${p.secondary} / 10% ${p.accent})`;
+      });
+    }
+
     function applyLang() {
       document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
       document.title = LANG === "zh" ? "arc-b65-llm-bench · 交互式基准测试看板" : "arc-b65-llm-bench · Interactive Benchmark Dashboard";
@@ -1297,7 +1370,12 @@
       document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
       document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
-      document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
+      syncPressedGroup(".lang-btn", b => b.dataset.lang === LANG);
+      syncPressedGroup(".palette-btn", b => b.dataset.id === state.paletteId);
+      syncPressedGroup("#gpuFilter .seg-btn", b => b.dataset.gpu === state.gpu);
+      syncPressedGroup("#metricToggle .seg-btn", b => b.dataset.metric === state.metric);
+      syncPressedGroup("#diffFilter .seg-btn", b => b.dataset.diff === pState.diff);
+      updatePaletteLabels();
       const rule = document.getElementById("promptRule");
       if (rule) rule.textContent = LANG === "zh" ? (PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
       updateAll();
@@ -1357,9 +1435,7 @@
       root.setProperty("--single-bar", p.singleBar);
       root.setProperty("--accent-soft", p.accentSoft || hexToRgba(p.accent, 0.14));
 
-      document.querySelectorAll(".palette-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.id === id);
-      });
+      syncPressedGroup(".palette-btn", btn => btn.dataset.id === id);
       renderCharts();
     }
 
@@ -1375,13 +1451,15 @@
       const bar = document.getElementById("paletteBar");
       PALETTES.forEach(p => {
         const btn = document.createElement("button");
+        btn.type = "button";
         btn.className = "palette-btn";
         btn.dataset.id = p.id;
-        btn.title = `${p.id} ${p.name} (60% ${p.primary} / 30% ${p.secondary} / 10% ${p.accent})`;
-        btn.innerHTML = `<span class="swatches"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>`;
+        btn.setAttribute("aria-pressed", p.id === state.paletteId ? "true" : "false");
+        btn.innerHTML = `<span class="swatches" aria-hidden="true"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>`;
         btn.addEventListener("click", () => applyPalette(p.id));
         bar.appendChild(btn);
       });
+      updatePaletteLabels();
     }
 
     function initFilters() {
@@ -1414,20 +1492,20 @@
         engineSelect.appendChild(opt);
       });
 
-      document.querySelectorAll("#gpuFilter .seg-btn").forEach(btn => {
+      const gpuBtns = document.querySelectorAll("#gpuFilter .seg-btn");
+      gpuBtns.forEach(btn => {
         btn.addEventListener("click", () => {
-          document.querySelectorAll("#gpuFilter .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
           state.gpu = btn.dataset.gpu;
+          syncPressedGroup(gpuBtns, b => b.dataset.gpu === state.gpu);
           updateAll();
         });
       });
 
-      document.querySelectorAll("#metricToggle .seg-btn").forEach(btn => {
+      const metricBtns = document.querySelectorAll("#metricToggle .seg-btn");
+      metricBtns.forEach(btn => {
         btn.addEventListener("click", () => {
-          document.querySelectorAll("#metricToggle .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
           state.metric = btn.dataset.metric;
+          syncPressedGroup(metricBtns, b => b.dataset.metric === state.metric);
           renderCharts();
         });
       });
@@ -1577,8 +1655,7 @@
     }
 
     function applyChartAccessibility({ canvas, chartBox, summaryText, toggleLabel, tableCaption, columns, rows }) {
-      canvas.setAttribute("role", "img");
-      canvas.setAttribute("aria-label", summaryText);
+      setChartA11yLabel(canvas, summaryText);
 
       // Populate .sr-only fallback DOM inside <canvas> for assistive tools that inspect canvas fallback content
       canvas.textContent = "";
@@ -1950,7 +2027,7 @@
         return;
       }
       list.innerHTML = rows.map(p => `
-        <button class="prompt-item${pState.current === p.no ? " active" : ""}" data-no="${esc(p.no)}">
+        <button type="button" class="prompt-item${pState.current === p.no ? " active" : ""}" data-no="${esc(p.no)}">
           <span class="no">${esc(p.no)}</span>
           <span class="t" lang="zh-CN">${esc(p.title)}</span>
           <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
@@ -1973,9 +2050,9 @@
           ${p.source ? `<span>${t("metaSource")} <b>${esc(p.source)}</b></span>` : ""}
         </div>
         <div class="prompt-actions">
-          <button class="primary" id="copyPromptBtn">${t("copyPrompt")}</button>
-          <button id="prevPromptBtn">${t("prevPrompt")}</button>
-          <button id="nextPromptBtn">${t("nextPrompt")}</button>
+          <button type="button" class="primary" id="copyPromptBtn">${t("copyPrompt")}</button>
+          <button type="button" id="prevPromptBtn">${t("prevPrompt")}</button>
+          <button type="button" id="nextPromptBtn">${t("nextPrompt")}</button>
         </div>
         <pre class="prompt-body" lang="zh-CN">${esc(p.prompt)}</pre>`;
       document.getElementById("copyPromptBtn").addEventListener("click", () => copyPrompt(p));
@@ -2014,11 +2091,11 @@
 
     function initPromptPage() {
       document.getElementById("promptRule").textContent = PROMPT_DATA.tier_rule || "";
-      document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
+      const diffBtns = document.querySelectorAll("#diffFilter .seg-btn");
+      diffBtns.forEach(btn =>
         btn.addEventListener("click", () => {
-          document.querySelectorAll("#diffFilter .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
           pState.diff = btn.dataset.diff;
+          syncPressedGroup(diffBtns, b => b.dataset.diff === pState.diff);
           renderPromptList();
           if (!getFilteredPrompts().some(p => p.no === pState.current)) {
             const first = getFilteredPrompts()[0];
@@ -2034,14 +2111,25 @@
         const url = URL.createObjectURL(blob), a = document.createElement("a");
         a.href = url; a.download = "diorama-prompts.json"; a.click(); URL.revokeObjectURL(url);
       });
-      document.querySelectorAll(".page-tab").forEach(tab =>
+      const pageTabs = Array.from(document.querySelectorAll(".page-tab"));
+      pageTabs.forEach((tab, idx) => {
         tab.addEventListener("click", () => {
-          document.querySelectorAll(".page-tab").forEach(t => t.classList.remove("active"));
-          tab.classList.add("active");
           pState.activePage = tab.dataset.page;
-          document.getElementById("page-bench").hidden = pState.activePage !== "bench";
-          document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
-        }));
+          syncTabGroup(pageTabs, pState.activePage);
+        });
+        tab.addEventListener("keydown", e => {
+          let nextIdx = null;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % pageTabs.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + pageTabs.length) % pageTabs.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = pageTabs.length - 1;
+          if (nextIdx === null) return;
+          e.preventDefault();
+          pState.activePage = pageTabs[nextIdx].dataset.page;
+          syncTabGroup(pageTabs, pState.activePage, { focus: true });
+        });
+      });
+      syncTabGroup(pageTabs, pState.activePage);
       document.addEventListener("keydown", e => {
         if (pState.activePage !== "prompts") return;
         if (e.target.tagName === "INPUT") return;
