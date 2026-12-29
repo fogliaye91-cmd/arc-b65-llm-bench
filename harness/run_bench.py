@@ -36,6 +36,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -134,11 +135,69 @@ def save_checkpoint(path, out, suite_name, cur):
 
 # ---------------------------------------------------------------- http
 
+_ALLOWED_SCHEMES = ("http", "https")
+_SENSITIVE_HEADERS = frozenset({"authorization", "proxy-authorization"})
+
+def validate_url(url):
+    """Validate that url uses http or https with a non-empty hostname and valid port."""
+    parsed = urllib.parse.urlparse(url)
+    scheme = parsed.scheme.lower()
+    if scheme not in _ALLOWED_SCHEMES:
+        raise ValueError(
+            f"unsupported URL scheme {parsed.scheme!r}; only http and https are allowed"
+        )
+    if not parsed.hostname:
+        raise ValueError(f"URL is missing a hostname: {url!r}")
+    _ = parsed.port  # raises ValueError on invalid port numbers
+    return parsed
+
+def _url_origin(url):
+    parsed = validate_url(url)
+    scheme = parsed.scheme.lower()
+    port = parsed.port if parsed.port is not None else (443 if scheme == "https" else 80)
+    return (scheme, parsed.hostname.lower(), port)
+
+class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject non-HTTP(S) redirects and strip credentials across origin boundaries."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        resolved_url = (
+            newurl if urllib.parse.urlparse(newurl).scheme
+            else urllib.parse.urljoin(req.full_url, newurl)
+        )
+        try:
+            new_origin = _url_origin(resolved_url)
+        except ValueError as exc:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                code,
+                f"{msg} - Redirection to url '{newurl}' is not allowed: {exc}",
+                headers,
+                fp,
+            ) from exc
+
+        new_req = super().redirect_request(req, fp, code, msg, headers, resolved_url)
+        if new_req is None:
+            return None
+
+        if _url_origin(req.full_url) != new_origin:
+            for hdr_dict in (new_req.headers, new_req.unredirected_hdrs):
+                for hdr in [k for k in hdr_dict if k.lower() in _SENSITIVE_HEADERS]:
+                    del hdr_dict[hdr]
+        return new_req
+
+_OPENER = urllib.request.build_opener(SafeRedirectHandler())
+
 def _headers(key):
     h = {"Content-Type": "application/json"}
     if key:
         h["Authorization"] = f"Bearer {key}"
     return h
+
+def _open_json_request(url, body, key, timeout=1800):
+    validate_url(url)
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=_headers(key))
+    return _OPENER.open(req, timeout=timeout)
 
 
 def _run_with_retries(fn, retries=2, retry_backoff=1.0):
@@ -172,12 +231,8 @@ def _run_with_retries(fn, retries=2, retry_backoff=1.0):
 
 
 def http_json(url, body, key, timeout=1800, retries=2, retry_backoff=1.0):
-    payload = json.dumps(body).encode()
-    headers = _headers(key)
-
     def _once():
-        req = urllib.request.Request(url, data=payload, headers=headers)
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _open_json_request(url, body, key, timeout=timeout) as r:
             return json.load(r)
 
     return _run_with_retries(_once, retries=retries, retry_backoff=retry_backoff)
@@ -188,17 +243,13 @@ def stream_chat(url, body, key, timeout=1800, retries=2, retry_backoff=1.0):
     body = dict(body)
     body["stream"] = True
     body.setdefault("stream_options", {"include_usage": True})
-    payload = json.dumps(body).encode()
-    headers = _headers(key)
-
     def _once():
-        req = urllib.request.Request(url, data=payload, headers=headers)
         t0 = time.monotonic()
         first_t = None
         usage = None
         finish = None
         parts = []
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _open_json_request(url, body, key, timeout=timeout) as r:
             for raw in r:
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):
@@ -584,6 +635,10 @@ def main(argv=None):
     ap.add_argument("--retry-backoff", type=float, default=1.0)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
+    try:
+        validate_url(args.url)
+    except ValueError as exc:
+        ap.error(f"invalid --url: {exc}")
 
     if args.retries < 0:
         print(f"error: --retries must be >= 0 (got {args.retries})", file=sys.stderr)
@@ -591,7 +646,6 @@ def main(argv=None):
     if args.retry_backoff < 0:
         print(f"error: --retry-backoff must be >= 0 (got {args.retry_backoff})", file=sys.stderr)
         return 1
-
     key = args.api_key
     path = args.out / "results.json"
 
