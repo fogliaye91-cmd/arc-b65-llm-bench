@@ -729,7 +729,7 @@
     .model-chart-head span { font-size: 0.74rem; color: var(--text-muted); }
     .model-chart-box { position: relative; width: 100%; }
 
-    /* Chart accessibility fallback & expandable data tables */
+    /* Visually hidden utility (chart fallbacks & accessible form labels) */
     .sr-only {
       position: absolute;
       width: 1px;
@@ -738,6 +738,7 @@
       margin: -1px;
       overflow: hidden;
       clip: rect(0, 0, 0, 0);
+      clip-path: inset(50%);
       white-space: nowrap;
       border: 0;
     }
@@ -828,11 +829,11 @@
       </div>
 
       <div class="header-tools">
-        <div class="lang-switch" id="langSwitch" aria-label="Language">
+        <div class="lang-switch" id="langSwitch" role="group" aria-label="语言切换" data-i18n-aria="langAria">
           <button class="lang-btn" data-lang="zh" lang="zh-CN">中文</button>
           <button class="lang-btn" data-lang="en" lang="en">EN</button>
         </div>
-        <div class="palette-bar" id="paletteBar" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
+        <div class="palette-bar" id="paletteBar" role="group" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
       </div>
     </header>
 
@@ -874,10 +875,12 @@
           <button class="seg-btn" data-gpu="2" data-i18n="gpu2">2×B65 双卡</button>
         </div>
 
+        <label for="modelFilter" class="sr-only" data-i18n="modelFilterLabel">按模型筛选</label>
         <select id="modelFilter">
           <option value="all" data-i18n="optAllModels">全部模型</option>
         </select>
 
+        <label for="engineFilter" class="sr-only" data-i18n="engineFilterLabel">按引擎筛选</label>
         <select id="engineFilter">
           <option value="all" data-i18n="optAllEngines">全部引擎</option>
         </select>
@@ -888,6 +891,7 @@
           <input type="checkbox" id="latestOnly" />
           <span data-i18n="latestOnly">仅看各模型+卡数最新最优</span>
         </label>
+        <label for="searchInput" class="sr-only" data-i18n="searchInputLabel">搜索模型、量化或引擎</label>
         <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." data-i18n-placeholder="searchPlaceholder" />
       </div>
     </section>
@@ -913,6 +917,7 @@
             <h2 class="panel-title" data-i18n="trendTitle">版本演进趋势</h2>
             <div class="panel-subtitle" id="trendSubtitle" data-i18n="trendSubDefault">按日期追踪同模型在引擎迭代中的 Decode 变化</div>
           </div>
+          <label for="trendModelSelect" class="sr-only" data-i18n="trendModelLabel">选择演进趋势模型</label>
           <select id="trendModelSelect"></select>
         </div>
         <div class="chart-box">
@@ -1143,6 +1148,7 @@
       zh: {
         skipToMain: "跳转到主要内容",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
+        langAria: "语言切换",
         paletteAria: "配色方案切换",
         navAria: "页面切换",
         tabBench: "基准看板",
@@ -1152,13 +1158,16 @@
         kpiMinTtft: "最低短上下文 TTFT",
         kpiCount: "匹配记录数",
         gpuAll: "全部卡数", gpu1: "1×B65 单卡", gpu2: "2×B65 双卡",
+        modelFilterLabel: "按模型筛选", engineFilterLabel: "按引擎筛选",
         optAllModels: "全部模型", optAllEngines: "全部引擎",
         latestOnly: "仅看各模型+卡数最新最优",
+        searchInputLabel: "搜索模型、量化或引擎",
         searchPlaceholder: "搜索模型、量化、引擎...",
         barTitle: "速度横评（按模型独立分图）",
         barSub: "每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本",
         trendTitle: "版本演进趋势",
         trendSubDefault: "按日期追踪同模型在引擎迭代中的 Decode 变化",
+        trendModelLabel: "选择演进趋势模型",
         tableTitle: "明细表（点击表头排序）",
         tableSub: "精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求",
         exportBtn: "导出当前筛选 JSON",
@@ -1224,6 +1233,7 @@
       en: {
         skipToMain: "Skip to main content",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
+        langAria: "Language switcher",
         paletteAria: "Palette switcher",
         navAria: "Page tabs",
         tabBench: "Benchmark",
@@ -1233,13 +1243,16 @@
         kpiMinTtft: "Lowest short-context TTFT",
         kpiCount: "Matching records",
         gpuAll: "All cards", gpu1: "1×B65 single", gpu2: "2×B65 dual",
+        modelFilterLabel: "Filter by model", engineFilterLabel: "Filter by engine",
         optAllModels: "All models", optAllEngines: "All engines",
         latestOnly: "Latest best per model + cards",
+        searchInputLabel: "Search model, quantization, or engine",
         searchPlaceholder: "Search model, quantization, engine...",
         barTitle: "Speed comparison (per-model charts)",
         barSub: "One chart per model with its own axis; dark = 2×B65 dual, light = 1×B65 single; hover for quantization and version",
         trendTitle: "Version evolution",
         trendSubDefault: "Track Decode across engine iterations by date",
+        trendModelLabel: "Select model for version evolution trend",
         tableTitle: "Details (click headers to sort)",
         tableSub: "Core 9 columns; all numbers are Tier A self-reference, C1 single request by default",
         exportBtn: "Export filtered JSON",
