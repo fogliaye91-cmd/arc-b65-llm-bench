@@ -29,9 +29,25 @@ COMPACT_COLS = ["模型", "量化", "卡数", "引擎 / 版本", "Decode", "Pref
                 "TTFT (短/中/长)", "上下文 (Max/实测)", "Parity"]
 
 
-def load_json(p):
+def load_json(p, required=False):
     p = Path(p)
-    return json.loads(p.read_text()) if p.exists() else {}
+    if not p.exists():
+        if required:
+            raise FileNotFoundError(f"Required file not found: {p}")
+        return {}
+    try:
+        raw = p.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"Invalid UTF-8 in {p}: {exc}") from exc
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON in {p}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"Expected JSON object in {p}, got {type(data).__name__}"
+        )
+    return data
 
 
 def speed_cells(results):
@@ -111,8 +127,12 @@ def fmt_secs(s):
 
 def summarize(run_dir):
     run_dir = Path(run_dir)
+    if not run_dir.exists():
+        raise FileNotFoundError(f"Run directory not found: {run_dir}")
+    if not run_dir.is_dir():
+        raise NotADirectoryError(f"Run path is not a directory: {run_dir}")
     ident = load_json(run_dir / "identity.json")
-    res = load_json(run_dir / "results.json")
+    res = load_json(run_dir / "results.json", required=True)
     ps = load_json(run_dir / "parity-summary.json")
     cells = speed_cells(res)
     hw = ident.get("hardware", {})
@@ -243,21 +263,27 @@ def render(run_dir):
     return "\n".join(lines), row, compact
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
     ap.add_argument("--out", default="")
     ap.add_argument("--md-row", action="store_true")
     ap.add_argument("--format", choices=["compact", "full"], default="compact")
-    a = ap.parse_args()
-    text, row, compact = render(a.run)
-    if a.md_row:
-        print(md_row(row) if a.format == "full" else md_compact_row(compact))
-    elif a.out:
-        Path(a.out).write_text(text)
-        print("wrote", a.out)
-    else:
-        print(text)
+    a = ap.parse_args(argv)
+    try:
+        text, row, compact = render(a.run)
+        if a.md_row:
+            print(md_row(row) if a.format == "full" else md_compact_row(compact))
+        elif a.out:
+            out_path = Path(a.out)
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(text, encoding="utf-8")
+            print("wrote", a.out)
+        else:
+            print(text)
+    except (FileNotFoundError, NotADirectoryError, ValueError, json.JSONDecodeError, OSError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 
