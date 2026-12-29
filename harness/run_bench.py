@@ -33,6 +33,7 @@ import os
 import statistics
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -43,22 +44,65 @@ DEFAULT_CORPUS = FIXTURES / "corpus"
 
 # ---------------------------------------------------------------- http
 
+_ALLOWED_SCHEMES = ("http", "https")
+_SENSITIVE_HEADERS = frozenset({"authorization", "proxy-authorization"})
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 def validate_url(url, key="", allow_insecure_http=False):
-    """Validate endpoint URL scheme and guard cleartext HTTP when sending credentials."""
+    """Validate endpoint URL scheme/host/port and guard cleartext HTTP with credentials."""
     parsed = urllib.parse.urlparse(url)
     scheme = (parsed.scheme or "").lower()
-    if scheme not in ("http", "https"):
-        raise ValueError(f"Unsupported URL scheme {parsed.scheme!r}; only http and https are allowed")
+    if scheme not in _ALLOWED_SCHEMES:
+        raise ValueError(
+            f"unsupported URL scheme {parsed.scheme!r}; only http and https are allowed"
+        )
     host = (parsed.hostname or "").lower()
     if not host:
-        raise ValueError(f"URL {url!r} is missing a hostname")
+        raise ValueError(f"URL is missing a hostname: {url!r}")
+    _ = parsed.port  # raises ValueError on invalid port numbers
     if key and scheme == "http" and host not in LOOPBACK_HOSTS and not allow_insecure_http:
         raise ValueError(
             f"Refusing to send API key over cleartext http:// to non-loopback host {host!r}; "
             "use https:// or pass --allow-insecure-http to override"
         )
+    return parsed
+
+def _url_origin(url):
+    parsed = validate_url(url)
+    scheme = parsed.scheme.lower()
+    port = parsed.port if parsed.port is not None else (443 if scheme == "https" else 80)
+    return (scheme, parsed.hostname.lower(), port)
+
+class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Reject non-HTTP(S) redirects and strip credentials across origin boundaries."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        resolved_url = (
+            newurl if urllib.parse.urlparse(newurl).scheme
+            else urllib.parse.urljoin(req.full_url, newurl)
+        )
+        try:
+            new_origin = _url_origin(resolved_url)
+        except ValueError as exc:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                code,
+                f"{msg} - Redirection to url '{newurl}' is not allowed: {exc}",
+                headers,
+                fp,
+            ) from exc
+
+        new_req = super().redirect_request(req, fp, code, msg, headers, resolved_url)
+        if new_req is None:
+            return None
+
+        if _url_origin(req.full_url) != new_origin:
+            for hdr_dict in (new_req.headers, new_req.unredirected_hdrs):
+                for hdr in [k for k in hdr_dict if k.lower() in _SENSITIVE_HEADERS]:
+                    del hdr_dict[hdr]
+        return new_req
+
+_OPENER = urllib.request.build_opener(SafeRedirectHandler())
 
 def _headers(key):
     h = {"Content-Type": "application/json"}
@@ -66,10 +110,14 @@ def _headers(key):
         h["Authorization"] = f"Bearer {key}"
     return h
 
-def http_json(url, body, key, timeout=1800, allow_insecure_http=False):
+def _open_json_request(url, body, key, timeout=1800, allow_insecure_http=False):
     validate_url(url, key=key, allow_insecure_http=allow_insecure_http)
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=_headers(key))
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    return _OPENER.open(req, timeout=timeout)
+
+def http_json(url, body, key, timeout=1800, allow_insecure_http=False):
+    with _open_json_request(url, body, key, timeout=timeout,
+                            allow_insecure_http=allow_insecure_http) as r:
         return json.load(r)
 
 def stream_chat(url, body, key, timeout=1800, allow_insecure_http=False):
@@ -78,13 +126,13 @@ def stream_chat(url, body, key, timeout=1800, allow_insecure_http=False):
     body = dict(body)
     body["stream"] = True
     body.setdefault("stream_options", {"include_usage": True})
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=_headers(key))
     t0 = time.monotonic()
     first_t = None
     usage = None
     finish = None
     parts = []
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with _open_json_request(url, body, key, timeout=timeout,
+                            allow_insecure_http=allow_insecure_http) as r:
         for raw in r:
             line = raw.decode("utf-8", "replace").strip()
             if not line.startswith("data:"):
@@ -385,8 +433,8 @@ def main():
         key = os.environ.get("BENCH_API_KEY", "").strip()
     try:
         validate_url(args.url, key=key, allow_insecure_http=args.allow_insecure_http)
-    except ValueError as e:
-        ap.error(str(e))
+    except ValueError as exc:
+        ap.error(f"invalid --url: {exc}")
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / "results.json"
     out = json.loads(path.read_text()) if path.exists() else {}

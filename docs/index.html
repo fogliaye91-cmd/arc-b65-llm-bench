@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'" />
   <title>arc-b65-llm-bench · 交互式基准测试看板</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
   <script src="assets/prompts.js"></script>
   <script src="assets/data.js"></script>
   <style>
@@ -15,13 +16,16 @@
       --bg-subtle: #E8F0F6;
       --primary: #D2E2EE;      /* 60% 主色 */
       --secondary: #15294A;    /* 30% 辅色 */
+      --secondary-text: #15294A;
+      --on-secondary: #FFFFFF;
       --accent: #FF2414;       /* 10% 强调色 */
+      --accent-text: #B51509;
       --text-main: #0F1E33;
-      --text-muted: #4B5D73;
+      --text-muted: #3B4F66;
       --border: #CBD6E2;
       --card-shadow: 0 2px 10px rgba(21, 41, 74, 0.06);
       --dual-bar: #15294A;
-      --single-bar: #6E8EB0;
+      --single-bar: #476E96;
       --accent-soft: rgba(255, 36, 20, 0.12);
     }
 
@@ -42,6 +46,32 @@
       padding: 24px 20px 64px;
     }
 
+    /* Skip Link */
+    .skip-link {
+      position: fixed;
+      top: -120px;
+      left: 16px;
+      z-index: 1000;
+      padding: 10px 16px;
+      border-radius: 8px;
+      background: var(--text-main);
+      color: var(--bg-surface);
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+      transition: top 0.15s ease;
+    }
+    .skip-link:focus,
+    .skip-link:focus-visible {
+      top: 12px;
+      outline: 2px solid var(--bg-surface);
+      outline-offset: 2px;
+    }
+    #main-content:focus:not(:focus-visible) {
+      outline: none;
+    }
+
     /* Header */
     header {
       display: flex;
@@ -57,7 +87,7 @@
       font-size: 1.75rem;
       font-weight: 800;
       letter-spacing: -0.02em;
-      color: var(--secondary);
+      color: var(--secondary-text);
       display: flex;
       align-items: center;
       gap: 10px;
@@ -105,7 +135,7 @@
     }
     .lang-btn.active {
       background: var(--secondary);
-      color: #FFFFFF;
+      color: var(--on-secondary);
     }
 
     /* Palette Switcher */
@@ -181,12 +211,12 @@
     .kpi-value {
       font-size: 1.55rem;
       font-weight: 800;
-      color: var(--secondary);
+      color: var(--secondary-text);
       letter-spacing: -0.02em;
     }
 
     .kpi-value.accent {
-      color: var(--accent);
+      color: var(--accent-text);
     }
 
     .kpi-sub {
@@ -242,7 +272,7 @@
 
     .seg-btn.active {
       background: var(--secondary);
-      color: #FFFFFF;
+      color: var(--on-secondary);
     }
 
     select, input[type="search"] {
@@ -311,7 +341,7 @@
       margin: 0;
       font-size: 1rem;
       font-weight: 700;
-      color: var(--secondary);
+      color: var(--secondary-text);
     }
 
     .panel-subtitle {
@@ -332,6 +362,12 @@
       border: 1px solid var(--border);
     }
 
+    .table-wrap:focus-visible {
+      outline: 2px solid var(--secondary);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -341,24 +377,42 @@
 
     thead th {
       background: var(--bg-subtle);
-      color: var(--secondary);
+      color: var(--secondary-text);
       font-weight: 700;
       text-align: left;
-      padding: 10px 12px;
+      padding: 0;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    thead th .sort-btn {
+      display: block;
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: inherit;
       white-space: nowrap;
       cursor: pointer;
       user-select: none;
     }
 
-    thead th:hover {
+    thead th .sort-btn:hover {
+      background: var(--primary);
+    }
+
+    thead th .sort-btn:focus-visible {
+      outline: 2px solid var(--secondary);
+      outline-offset: -2px;
+      box-shadow: inset 0 0 0 3px var(--accent);
       background: var(--primary);
     }
 
     thead th .sort-ind {
       font-size: 0.7rem;
       margin-left: 4px;
-      opacity: 0.6;
     }
 
     tbody td {
@@ -392,13 +446,13 @@
 
     .badge-dual {
       background: var(--secondary);
-      color: #FFFFFF;
+      color: var(--on-secondary);
     }
 
     .badge-single {
       background: var(--primary);
-      color: var(--secondary);
-      border: 1px solid var(--secondary);
+      color: var(--secondary-text);
+      border: 1px solid var(--secondary-text);
     }
 
     .badge-unmeasured {
@@ -407,7 +461,7 @@
     }
 
     .badge-star {
-      color: var(--accent);
+      color: var(--accent-text);
       font-weight: 800;
       margin-left: 3px;
     }
@@ -415,9 +469,9 @@
     .action-btn {
       padding: 6px 12px;
       border-radius: 8px;
-      border: 1px solid var(--secondary);
+      border: 1px solid var(--secondary-text);
       background: var(--bg-surface);
-      color: var(--secondary);
+      color: var(--secondary-text);
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
@@ -426,7 +480,7 @@
 
     .action-btn:hover {
       background: var(--secondary);
-      color: #FFFFFF;
+      color: var(--on-secondary);
     }
 
     /* Footer / Data Note */
@@ -442,7 +496,7 @@
 
     code {
       background: var(--bg-subtle);
-      color: var(--secondary);
+      color: var(--secondary-text);
       padding: 1px 5px;
       border-radius: 4px;
       font-size: 0.82em;
@@ -468,7 +522,7 @@
       transition: color 0.15s, border-color 0.15s;
     }
     .page-tab:hover { color: var(--text-main); }
-    .page-tab.active { color: var(--secondary); border-bottom-color: var(--secondary); }
+    .page-tab.active { color: var(--secondary-text); border-bottom-color: var(--secondary-text); }
 
     /* Prompt Library */
     .prompt-rule {
@@ -531,9 +585,9 @@
       transition: background 0.12s;
     }
     .prompt-item:hover { background: var(--bg-surface); }
-    .prompt-item.active { background: var(--bg-surface); box-shadow: inset 3px 0 0 var(--accent); }
+    .prompt-item.active { background: var(--bg-surface); box-shadow: inset 3px 0 0 var(--accent-text); }
     .prompt-item .no {
-      color: var(--accent);
+      color: var(--accent-text);
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       flex: none;
@@ -558,10 +612,10 @@
       color: var(--text-muted);
       border: 1px solid var(--border);
     }
-    .prompt-diff.d-普通 { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-    .prompt-diff.d-困难 { background: var(--secondary); color: var(--bg-surface); border-color: transparent; }
+    .prompt-diff.d-普通 { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+    .prompt-diff.d-困难 { background: var(--secondary); color: var(--on-secondary); border-color: transparent; }
     .prompt-detail { padding: 20px 24px 28px; max-height: 620px; overflow-y: auto; min-width: 0; }
-    .prompt-detail h3 { margin: 0 0 10px; font-size: 1.35rem; color: var(--secondary); overflow-wrap: anywhere; }
+    .prompt-detail h3 { margin: 0 0 10px; font-size: 1.35rem; color: var(--secondary-text); overflow-wrap: anywhere; }
     .prompt-meta { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
     .prompt-meta span {
       font-size: 0.75rem;
@@ -586,7 +640,7 @@
     }
     .prompt-actions button.primary {
       background: var(--secondary);
-      color: var(--bg-surface);
+      color: var(--on-secondary);
       border-color: var(--secondary);
     }
     .prompt-actions button:hover { filter: brightness(1.08); }
@@ -608,7 +662,7 @@
       bottom: 24px;
       transform: translateX(-50%) translateY(8px);
       background: var(--secondary);
-      color: var(--bg-surface);
+      color: var(--on-secondary);
       padding: 9px 18px;
       border-radius: 999px;
       font-size: 0.84rem;
@@ -642,9 +696,88 @@
       gap: 8px;
       margin-bottom: 8px;
     }
-    .model-chart-head strong { color: var(--secondary); font-size: 0.92rem; }
+    .model-chart-head strong { color: var(--secondary-text); font-size: 0.92rem; }
     .model-chart-head span { font-size: 0.74rem; color: var(--text-muted); }
     .model-chart-box { position: relative; width: 100%; }
+
+    /* Chart accessibility fallback & expandable data tables */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    .chart-a11y-details {
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg-surface);
+    }
+    .chart-a11y-summary {
+      padding: 6px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      user-select: none;
+      border-radius: 7px;
+      list-style-position: inside;
+    }
+    .chart-a11y-summary:hover {
+      background: var(--bg-subtle);
+    }
+    .chart-a11y-summary:focus,
+    .chart-a11y-summary:focus-visible {
+      outline: 2px solid var(--secondary);
+      outline-offset: 2px;
+    }
+    .chart-a11y-table-wrap {
+      overflow-x: auto;
+      border-top: 1px solid var(--border);
+      border-radius: 0 0 7px 7px;
+    }
+    .chart-a11y-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.76rem;
+      background: var(--bg-surface);
+    }
+    .chart-a11y-table thead th {
+      padding: 6px 8px;
+      font-size: 0.74rem;
+      color: var(--text-main);
+      cursor: default;
+    }
+    .chart-a11y-table thead th:hover {
+      background: var(--bg-subtle);
+    }
+    .chart-a11y-table tbody th[scope="row"],
+    .chart-a11y-table tbody td {
+      padding: 5px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+      color: var(--text-main);
+    }
+    .chart-a11y-table tbody th[scope="row"] {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .chart-a11y-table tbody td.num,
+    .chart-a11y-table thead th.num {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .chart-a11y-table tbody tr:last-child th[scope="row"],
+    .chart-a11y-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
     @media (max-width: 560px) {
       .model-charts { grid-template-columns: 1fr; }
     }
@@ -657,17 +790,18 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content" data-i18n="skipToMain">跳转到主要内容</a>
   <div class="container">
     <header>
       <div class="title-group">
-        <h1><span class="title-dot"></span>arc-b65-llm-bench</h1>
+        <h1><span class="title-dot" aria-hidden="true"></span>arc-b65-llm-bench</h1>
         <p class="subtitle" data-i18n="subtitle">2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板</p>
       </div>
 
       <div class="header-tools">
         <div class="lang-switch" id="langSwitch" aria-label="Language">
-          <button class="lang-btn" data-lang="zh">中文</button>
-          <button class="lang-btn" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="zh" lang="zh-CN">中文</button>
+          <button class="lang-btn" data-lang="en" lang="en">EN</button>
         </div>
         <div class="palette-bar" id="paletteBar" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
       </div>
@@ -678,6 +812,7 @@
       <button class="page-tab" data-page="prompts" data-i18n="tabPrompts">微缩场景题库</button>
     </nav>
 
+    <main id="main-content" tabindex="-1">
     <div id="page-bench">
     <section class="kpi-grid">
       <div class="kpi-card">
@@ -760,25 +895,25 @@
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title" data-i18n="tableTitle">明细表（点击表头排序）</h2>
+          <h2 class="panel-title" id="benchTableTitle" data-i18n="tableTitle">明细表（点击表头排序）</h2>
           <div class="panel-subtitle" data-i18n="tableSub">精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求</div>
         </div>
         <button class="action-btn" id="exportJsonBtn" data-i18n="exportBtn">导出当前筛选 JSON</button>
       </div>
 
-      <div class="table-wrap">
-        <table>
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="benchTableTitle">
+        <table aria-labelledby="benchTableTitle">
           <thead>
             <tr>
-              <th data-sort="date"><span data-i18n="thDate">日期</span><span class="sort-ind">▼</span></th>
-              <th data-sort="model"><span data-i18n="thModel">模型</span><span class="sort-ind"></span></th>
-              <th data-sort="gpu_count"><span data-i18n="thGpu">卡数</span><span class="sort-ind"></span></th>
-              <th data-sort="engine"><span data-i18n="thEngine">引擎 / 版本</span><span class="sort-ind"></span></th>
-              <th data-sort="quant"><span data-i18n="thQuant">量化</span><span class="sort-ind"></span></th>
-              <th data-sort="decode_tps" style="text-align:right"><span data-i18n="thDecode">Decode</span><span class="sort-ind"></span></th>
-              <th data-sort="prefill_tps" style="text-align:right"><span data-i18n="thPrefill">Prefill</span><span class="sort-ind"></span></th>
-              <th data-sort="ttft_short_ms" style="text-align:right"><span data-i18n="thTtft">短 TTFT</span><span class="sort-ind"></span></th>
-              <th data-sort="max_tested_ctx"><span data-i18n="thCtx">实测上下文</span><span class="sort-ind"></span></th>
+              <th scope="col" data-sort="date" aria-sort="descending"><button type="button" class="sort-btn"><span data-i18n="thDate">日期</span><span class="sort-ind" aria-hidden="true">▼</span></button></th>
+              <th scope="col" data-sort="model" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thModel">模型</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="gpu_count" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thGpu">卡数</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="engine" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thEngine">引擎 / 版本</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="quant" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thQuant">量化</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="decode_tps" aria-sort="none" style="text-align:right"><button type="button" class="sort-btn"><span data-i18n="thDecode">Decode</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="prefill_tps" aria-sort="none" style="text-align:right"><button type="button" class="sort-btn"><span data-i18n="thPrefill">Prefill</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="ttft_short_ms" aria-sort="none" style="text-align:right"><button type="button" class="sort-btn"><span data-i18n="thTtft">短 TTFT</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="max_tested_ctx" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thCtx">实测上下文</span><span class="sort-ind" aria-hidden="true"></span></button></th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
@@ -830,6 +965,7 @@
         <span data-i18n-html="promptsFoot2">数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段</span>
       </div>
     </div>
+    </main>
   </div>
 
   <div class="prompt-toast" id="promptToast" role="status" aria-live="polite"></div>
@@ -840,107 +976,135 @@
       {
         id: "01",
         name: "轻盈空灵",
-        primary: "#74C7F5",
+        primary: "#BDE4FC",
         secondary: "#1A45B8",
+        secondaryText: "#1A45B8",
+        onSecondary: "#FFFFFF",
         accent: "#FF6B9D",
+        accentText: "#A8184E",
+        accentSoft: "rgba(255, 107, 157, 0.14)",
         bgPage: "#F3F9FD",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E4F2FC",
         textMain: "#102347",
-        textMuted: "#4A6185",
+        textMuted: "#364E70",
         border: "#C3DDF0",
         dualBar: "#1A45B8",
-        singleBar: "#74C7F5"
+        singleBar: "#1D75B3"
       },
       {
         id: "02",
         name: "深瞳精密",
         primary: "#0F524C",
-        secondary: "#1E7E74",
+        secondary: "#28AD9E",
+        secondaryText: "#6AE8D9",
+        onSecondary: "#05211E",
         accent: "#FF5A1F",
+        accentText: "#FFB088",
+        accentSoft: "rgba(255, 90, 31, 0.15)",
         bgPage: "#0B2E2B",
         bgSurface: "#103D39",
         bgSubtle: "#164D48",
         textMain: "#EAF6F4",
-        textMuted: "#A2C4C0",
+        textMuted: "#A8CFCB",
         border: "#22635D",
-        dualBar: "#2BB5A6",
-        singleBar: "#145A54"
+        dualBar: "#2EC4B3",
+        singleBar: "#8BE5DA"
       },
       {
         id: "03",
         name: "复古鲜活",
-        primary: "#3EA358",
+        primary: "#BFE8CA",
         secondary: "#1A47B8",
+        secondaryText: "#1A47B8",
+        onSecondary: "#FFFFFF",
         accent: "#E4FA32",
+        accentText: "#4F6300",
+        accentSoft: "rgba(228, 250, 50, 0.22)",
         bgPage: "#F2F8F4",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E0F0E5",
         textMain: "#11243E",
-        textMuted: "#486357",
+        textMuted: "#335243",
         border: "#BCD9C5",
         dualBar: "#1A47B8",
-        singleBar: "#3EA358"
+        singleBar: "#227A3B"
       },
       {
         id: "04",
         name: "极简冷峻",
         primary: "#D2E2EE",
         secondary: "#15294A",
+        secondaryText: "#15294A",
+        onSecondary: "#FFFFFF",
         accent: "#FF2414",
+        accentText: "#B51509",
+        accentSoft: "rgba(255, 36, 20, 0.12)",
         bgPage: "#F4F7FA",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E8F0F6",
         textMain: "#0F1E33",
-        textMuted: "#4B5D73",
+        textMuted: "#3B4F66",
         border: "#CBD6E2",
         dualBar: "#15294A",
-        singleBar: "#6E8EB0"
+        singleBar: "#476E96"
       },
       {
         id: "05",
         name: "硬核潮流",
         primary: "#CBF1E0",
         secondary: "#0E3B32",
+        secondaryText: "#0E3B32",
+        onSecondary: "#FFFFFF",
         accent: "#7B3FF2",
+        accentText: "#591FC7",
+        accentSoft: "rgba(123, 63, 242, 0.12)",
         bgPage: "#F2FBF7",
         bgSurface: "#FFFFFF",
         bgSubtle: "#DDF4EA",
         textMain: "#0B2923",
-        textMuted: "#416860",
+        textMuted: "#30544C",
         border: "#B7E0CE",
         dualBar: "#0E3B32",
-        singleBar: "#4CA388"
+        singleBar: "#267A61"
       },
       {
         id: "06",
         name: "炽热冷曜",
-        primary: "#FF5200",
+        primary: "#FFD6BF",
         secondary: "#122347",
+        secondaryText: "#122347",
+        onSecondary: "#FFFFFF",
         accent: "#00D4FF",
+        accentText: "#00667D",
+        accentSoft: "rgba(0, 212, 255, 0.14)",
         bgPage: "#F5F6FA",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E6EAF2",
         textMain: "#0D1A35",
-        textMuted: "#4C5A75",
+        textMuted: "#3E4C66",
         border: "#CFD6E3",
         dualBar: "#122347",
-        singleBar: "#FF7838"
+        singleBar: "#C44206"
       },
       {
         id: "07",
         name: "清新明快",
-        primary: "#C9E2F6",
-        secondary: "#038DEC",
+        primary: "#CFE5F7",
+        secondary: "#0267B3",
+        secondaryText: "#025A9E",
+        onSecondary: "#FFFFFF",
         accent: "#F5A623",
+        accentText: "#8A5000",
+        accentSoft: "rgba(245, 166, 35, 0.16)",
         bgPage: "#F2F8FD",
         bgSurface: "#FFFFFF",
         bgSubtle: "#E0EFFB",
         textMain: "#0B2540",
-        textMuted: "#4B6580",
+        textMuted: "#39526B",
         border: "#C0D8EC",
-        dualBar: "#038DEC",
-        singleBar: "#80C0EE"
+        dualBar: "#0267B3",
+        singleBar: "#2E7AB8"
       }
     ];
 
@@ -948,6 +1112,7 @@
 
     const I18N = {
       zh: {
+        skipToMain: "跳转到主要内容",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
         paletteAria: "配色方案切换",
         navAria: "页面切换",
@@ -990,6 +1155,26 @@
         trendSub: (m, n) => `${m} · 共 ${n} 次记录（Decode tok/s）`,
         legendDual: "2×B65 双卡", legendSingle: "1×B65 单卡",
         notMeasured: "未测",
+        chartTableToggle: (n) => `查看数据表（${n} 条）`,
+        chartTableCaptionBar: (model, metric) => `${model} ${metric} 基准测试数据表`,
+        chartTableCaptionTrend: (model) => `${model} 版本演进趋势数据表`,
+        chartColDate: "日期",
+        chartColGpu: "卡数",
+        chartColEngine: "引擎 / 版本",
+        chartColQuant: "量化",
+        chartColCtx: "上下文",
+        chartColDecode: "Decode (tok/s)",
+        chartColPrefill: "Prefill (tok/s)",
+        chartSummaryBar: (model, metric, count, topParts) =>
+          `${model} ${metric} 柱状图，共 ${count} 条记录${topParts.length ? `，最高：${topParts.join("，")}` : ""}；下方可展开数据表查看明细`,
+        chartSummaryTopDual: (v) => `2×B65 双卡 ${v} tok/s`,
+        chartSummaryTopSingle: (v) => `1×B65 单卡 ${v} tok/s`,
+        chartSummaryTrend: (model, count, deltaParts) =>
+          count
+            ? `${model} 版本演进折线图，共 ${count} 条记录${deltaParts.length ? `，Decode 变化：${deltaParts.join("；")}` : ""}；下方可展开数据表查看明细`
+            : `${model} 版本演进折线图，暂无记录`,
+        chartSummaryDeltaSeries: (label, first, last, delta) => `${label} 从 ${first} 到 ${last} tok/s（${delta} tok/s）`,
+        chartSummarySingleSeries: (label, val) => `${label} ${val} tok/s`,
         noRows: "没有匹配的测试记录",
         tagMeasured: "该轮实测", tagHistory: "历史轮次",
         promptCountSub: (n, total, e, m, h) => `当前 ${n} / ${total} 条 · 简单 ${e} · 普通 ${m} · 困难 ${h}`,
@@ -1002,6 +1187,7 @@
         copyFail: "复制失败，请手动选中正文"
       },
       en: {
+        skipToMain: "Skip to main content",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
         paletteAria: "Palette switcher",
         navAria: "Page tabs",
@@ -1045,6 +1231,26 @@
         trendSub: (m, n) => `${m} · ${n} records (Decode tok/s)`,
         legendDual: "2×B65 dual", legendSingle: "1×B65 single",
         notMeasured: "not measured",
+        chartTableToggle: (n) => `View data table (${n} rows)`,
+        chartTableCaptionBar: (model, metric) => `${model} ${metric} benchmark data table`,
+        chartTableCaptionTrend: (model) => `${model} version evolution trend data table`,
+        chartColDate: "Date",
+        chartColGpu: "Cards",
+        chartColEngine: "Engine / Version",
+        chartColQuant: "Quantization",
+        chartColCtx: "Context",
+        chartColDecode: "Decode (tok/s)",
+        chartColPrefill: "Prefill (tok/s)",
+        chartSummaryBar: (model, metric, count, topParts) =>
+          `${model} ${metric} bar chart with ${count} records${topParts.length ? `; top: ${topParts.join(", ")}` : ""}; expandable data table below`,
+        chartSummaryTopDual: (v) => `2×B65 dual ${v} tok/s`,
+        chartSummaryTopSingle: (v) => `1×B65 single ${v} tok/s`,
+        chartSummaryTrend: (model, count, deltaParts) =>
+          count
+            ? `${model} version trend line chart with ${count} records${deltaParts.length ? `; Decode change: ${deltaParts.join("; ")}` : ""}; expandable data table below`
+            : `${model} version trend line chart with no records`,
+        chartSummaryDeltaSeries: (label, first, last, delta) => `${label} ${first} to ${last} tok/s (${delta} tok/s)`,
+        chartSummarySingleSeries: (label, val) => `${label} ${val} tok/s`,
         noRows: "No matching records",
         tagMeasured: "measured this round", tagHistory: "historical round",
         promptCountSub: (n, total, e, m, h) => `Showing ${n} / ${total} · Easy ${e} · Medium ${m} · Hard ${h}`,
@@ -1081,6 +1287,8 @@
       if (LANG === "zh") return d;
       return d === "简单" ? "Easy" : d === "普通" ? "Medium" : d === "困难" ? "Hard" : d;
     }
+
+    const esc = s => (s === null || s === undefined ? "" : String(s)).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
     function applyLang() {
       document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
@@ -1135,7 +1343,10 @@
       const root = document.documentElement.style;
       root.setProperty("--primary", p.primary);
       root.setProperty("--secondary", p.secondary);
+      root.setProperty("--secondary-text", p.secondaryText);
+      root.setProperty("--on-secondary", p.onSecondary);
       root.setProperty("--accent", p.accent);
+      root.setProperty("--accent-text", p.accentText);
       root.setProperty("--bg-page", p.bgPage);
       root.setProperty("--bg-surface", p.bgSurface);
       root.setProperty("--bg-subtle", p.bgSubtle);
@@ -1144,7 +1355,7 @@
       root.setProperty("--border", p.border);
       root.setProperty("--dual-bar", p.dualBar);
       root.setProperty("--single-bar", p.singleBar);
-      root.setProperty("--accent-soft", hexToRgba(p.accent, 0.16));
+      root.setProperty("--accent-soft", p.accentSoft || hexToRgba(p.accent, 0.14));
 
       document.querySelectorAll(".palette-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.id === id);
@@ -1227,8 +1438,10 @@
       document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll(); });
       document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); updateAll(); });
 
-      document.querySelectorAll("thead th[data-sort]").forEach(th => {
-        th.addEventListener("click", () => {
+      document.querySelectorAll("thead th[data-sort] .sort-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const th = btn.closest("th[data-sort]");
+          if (!th) return;
           const key = th.dataset.sort;
           if (state.sortKey === key) {
             state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
@@ -1315,10 +1528,91 @@
       }
     }
 
+    function buildSemanticChartTable(tableCaption, columns, rows, className) {
+      const table = document.createElement("table");
+      if (className) table.className = className;
+
+      if (tableCaption) {
+        const caption = document.createElement("caption");
+        caption.className = "sr-only";
+        caption.textContent = tableCaption;
+        table.appendChild(caption);
+      }
+
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      columns.forEach(col => {
+        const th = document.createElement("th");
+        th.setAttribute("scope", "col");
+        if (col.numeric) th.className = "num";
+        th.textContent = col.label;
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      if (!rows.length) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = columns.length;
+        td.textContent = t("noRows");
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      } else {
+        rows.forEach(rowVals => {
+          const tr = document.createElement("tr");
+          rowVals.forEach((val, idx) => {
+            const cell = document.createElement(idx === 0 ? "th" : "td");
+            if (idx === 0) cell.setAttribute("scope", "row");
+            if (columns[idx] && columns[idx].numeric) cell.className = "num";
+            cell.textContent = val;
+            tr.appendChild(cell);
+          });
+          tbody.appendChild(tr);
+        });
+      }
+      table.appendChild(tbody);
+      return table;
+    }
+
+    function applyChartAccessibility({ canvas, chartBox, summaryText, toggleLabel, tableCaption, columns, rows }) {
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", summaryText);
+
+      // Populate .sr-only fallback DOM inside <canvas> for assistive tools that inspect canvas fallback content
+      canvas.textContent = "";
+      const fallback = document.createElement("div");
+      fallback.className = "sr-only";
+      const summaryP = document.createElement("p");
+      summaryP.textContent = summaryText;
+      fallback.appendChild(summaryP);
+      fallback.appendChild(buildSemanticChartTable(tableCaption, columns, rows, ""));
+      canvas.appendChild(fallback);
+
+      // Replace any previous expandable data table sibling to prevent duplicates on re-render
+      const nextEl = chartBox.nextElementSibling;
+      if (nextEl && nextEl.classList.contains("chart-a11y-details")) {
+        nextEl.remove();
+      }
+
+      const details = document.createElement("details");
+      details.className = "chart-a11y-details";
+      const summary = document.createElement("summary");
+      summary.className = "chart-a11y-summary";
+      summary.textContent = toggleLabel;
+      const wrap = document.createElement("div");
+      wrap.className = "chart-a11y-table-wrap";
+      wrap.appendChild(buildSemanticChartTable(tableCaption, columns, rows, "chart-a11y-table"));
+      details.append(summary, wrap);
+      chartBox.insertAdjacentElement("afterend", details);
+    }
+
     function renderBarChart() {
       const p = getActivePalette();
       const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
       const metricLabel = state.metric === "decode" ? "Decode (tok/s)" : "Prefill (tok/s)";
+      const metricShort = state.metric === "decode" ? "Decode" : "Prefill";
       const rows = getFilteredData().filter(r => r[metricKey] !== null);
       const container = document.getElementById("modelCharts");
 
@@ -1345,7 +1639,7 @@
         card.className = "model-chart-card";
         const head = document.createElement("div");
         head.className = "model-chart-head";
-        head.innerHTML = `<strong>${model}</strong><span>${t("barCount", items.length)} · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
+        head.innerHTML = `<strong>${esc(model)}</strong><span>${esc(t("barCount", items.length))} · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
         const box = document.createElement("div");
         box.className = "model-chart-box";
         box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
@@ -1358,6 +1652,39 @@
         const colors = items.map(r => r.gpu_count === 2 ? p.dualBar : p.singleBar);
         const canvas = document.createElement("canvas");
         box.appendChild(canvas);
+
+        const dualItems = items.filter(r => r.gpu_count === 2);
+        const singleItems = items.filter(r => r.gpu_count === 1);
+        const topParts = [];
+        if (dualItems.length) topParts.push(t("chartSummaryTopDual", dualItems[0][metricKey].toFixed(1)));
+        if (singleItems.length) topParts.push(t("chartSummaryTopSingle", singleItems[0][metricKey].toFixed(1)));
+
+        const a11yColumns = [
+          { label: t("chartColDate") },
+          { label: t("chartColGpu") },
+          { label: t("chartColEngine") },
+          { label: t("chartColQuant") },
+          { label: t("chartColCtx") },
+          { label: state.metric === "decode" ? t("chartColDecode") : t("chartColPrefill"), numeric: true }
+        ];
+        const a11yRows = items.map(r => [
+          r.date || "—",
+          `${r.gpu_count}×B65`,
+          `${r.engine} ${trData(r.version || "")}`.trim(),
+          trData(r.quant || "—"),
+          trData(r.max_tested_ctx || "—"),
+          Number(r[metricKey]).toFixed(2)
+        ]);
+
+        applyChartAccessibility({
+          canvas,
+          chartBox: box,
+          summaryText: t("chartSummaryBar", model, metricShort, items.length, topParts),
+          toggleLabel: t("chartTableToggle", items.length),
+          tableCaption: t("chartTableCaptionBar", model, metricShort),
+          columns: a11yColumns,
+          rows: a11yRows
+        });
 
         barCharts.push(new Chart(canvas, {
           type: "bar",
@@ -1406,8 +1733,59 @@
 
       document.getElementById("trendSubtitle").textContent = t("trendSub", targetModel, rows.length);
 
+      const canvas = document.getElementById("lineChart");
+      const chartBox = canvas.parentElement;
+
+      const formatDeltaSeries = (seriesRows, label) => {
+        if (!seriesRows.length) return null;
+        if (seriesRows.length === 1) {
+          return t("chartSummarySingleSeries", label, seriesRows[0].decode_tps.toFixed(1));
+        }
+        const first = seriesRows[0].decode_tps;
+        const last = seriesRows[seriesRows.length - 1].decode_tps;
+        const diff = last - first;
+        const signed = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}`;
+        return t("chartSummaryDeltaSeries", label, first.toFixed(1), last.toFixed(1), signed);
+      };
+
+      const dualRows = rows.filter(r => r.gpu_count === 2 && r.decode_tps !== null);
+      const singleRows = rows.filter(r => r.gpu_count === 1 && r.decode_tps !== null);
+      const deltaParts = [
+        formatDeltaSeries(dualRows, t("legendDual")),
+        formatDeltaSeries(singleRows, t("legendSingle"))
+      ].filter(Boolean);
+
+      const trendColumns = [
+        { label: t("chartColDate") },
+        { label: t("chartColGpu") },
+        { label: t("chartColEngine") },
+        { label: t("chartColQuant") },
+        { label: t("chartColCtx") },
+        { label: t("chartColDecode"), numeric: true },
+        { label: t("chartColPrefill"), numeric: true }
+      ];
+      const trendRows = rows.map(r => [
+        r.date || "—",
+        `${r.gpu_count}×B65`,
+        `${r.engine} ${trData(r.version || "")}`.trim(),
+        trData(r.quant || "—"),
+        trData(r.max_tested_ctx || "—"),
+        r.decode_tps !== null && r.decode_tps !== undefined ? Number(r.decode_tps).toFixed(2) : t("notMeasured"),
+        r.prefill_tps !== null && r.prefill_tps !== undefined ? Number(r.prefill_tps).toFixed(1) : t("notMeasured")
+      ]);
+
+      applyChartAccessibility({
+        canvas,
+        chartBox,
+        summaryText: t("chartSummaryTrend", targetModel, rows.length, deltaParts),
+        toggleLabel: t("chartTableToggle", rows.length),
+        tableCaption: t("chartTableCaptionTrend", targetModel),
+        columns: trendColumns,
+        rows: trendRows
+      });
+
       if (lineChart) lineChart.destroy();
-      const ctx = document.getElementById("lineChart").getContext("2d");
+      const ctx = canvas.getContext("2d");
       lineChart = new Chart(ctx, {
         type: "line",
         data: {
@@ -1427,8 +1805,8 @@
             {
               label: t("legendSingle"),
               data: singleData,
-              borderColor: p.accent,
-              backgroundColor: p.accent,
+              borderColor: p.accentText,
+              backgroundColor: p.accentText,
               borderWidth: 2.5,
               borderDash: [5, 4],
               tension: 0.25,
@@ -1487,9 +1865,16 @@
         return String(va).localeCompare(String(vb)) * dir;
       });
 
-      document.querySelectorAll("thead th[data-sort] .sort-ind").forEach(el => el.textContent = "");
-      const activeTh = document.querySelector(`thead th[data-sort="${key}"] .sort-ind`);
-      if (activeTh) activeTh.textContent = state.sortDir === "asc" ? "▲" : "▼";
+      document.querySelectorAll("thead th[data-sort]").forEach(th => {
+        const ind = th.querySelector(".sort-ind");
+        if (th.dataset.sort === key) {
+          th.setAttribute("aria-sort", state.sortDir === "asc" ? "ascending" : "descending");
+          if (ind) ind.textContent = state.sortDir === "asc" ? "▲" : "▼";
+        } else {
+          th.setAttribute("aria-sort", "none");
+          if (ind) ind.textContent = "";
+        }
+      });
 
       const tbody = document.getElementById("tableBody");
       if (!rows.length) {
@@ -1501,21 +1886,21 @@
         const gpuBadge = r.gpu_count === 2
           ? `<span class="badge badge-dual">2×B65</span>`
           : `<span class="badge badge-single">1×B65</span>`;
-        const prefillStr = r.prefill_tps !== null ? `${Math.round(r.prefill_tps).toLocaleString()} <small style="color:var(--text-muted);font-weight:400">@${r.prefill_ctx}</small>` : `<span style="color:var(--text-muted)">—</span>`;
-        const ttftStr = r.ttft_short_ms !== null ? `${r.ttft_short_ms} ms` : `<span style="color:var(--text-muted)">—</span>`;
-        const tagHtml = r.tag ? `<span class="badge-star" title="${r.tag === '★' ? t('tagMeasured') : t('tagHistory')}">${r.tag}</span>` : "";
+        const prefillStr = r.prefill_tps != null ? `${Math.round(r.prefill_tps).toLocaleString()} <small style="color:var(--text-muted);font-weight:400">@${esc(r.prefill_ctx)}</small>` : `<span style="color:var(--text-muted)">—</span>`;
+        const ttftStr = r.ttft_short_ms != null ? `${esc(r.ttft_short_ms)} ms` : `<span style="color:var(--text-muted)">—</span>`;
+        const tagHtml = r.tag ? `<span class="badge-star" title="${esc(r.tag === '★' ? t('tagMeasured') : t('tagHistory'))}">${esc(r.tag)}</span>` : "";
 
         return `
           <tr>
-            <td style="white-space:nowrap">${r.date}</td>
-            <td><strong>${r.model}</strong>${tagHtml}</td>
+            <td style="white-space:nowrap">${esc(r.date)}</td>
+            <td><strong>${esc(r.model)}</strong>${tagHtml}</td>
             <td>${gpuBadge}</td>
-            <td>${r.engine} <span style="color:var(--text-muted)">${trData(r.version)}</span></td>
-            <td style="max-width:210px;font-size:0.79rem;color:var(--text-muted)">${trData(r.quant)}</td>
+            <td>${esc(r.engine)} <span style="color:var(--text-muted)">${esc(trData(r.version))}</span></td>
+            <td style="max-width:210px;font-size:0.79rem;color:var(--text-muted)">${esc(trData(r.quant))}</td>
             <td class="num">${r.decode_tps.toFixed(2)}</td>
             <td class="num" style="white-space:nowrap">${prefillStr}</td>
-            <td class="num" title="${trData(r.ttft_detail)}">${ttftStr}</td>
-            <td style="white-space:nowrap;font-size:0.79rem;color:var(--text-muted)">${trData(r.max_tested_ctx)}</td>
+            <td class="num" title="${esc(trData(r.ttft_detail))}">${ttftStr}</td>
+            <td style="white-space:nowrap;font-size:0.79rem;color:var(--text-muted)">${esc(trData(r.max_tested_ctx))}</td>
           </tr>
         `;
       }).join("");
@@ -1536,7 +1921,6 @@
     // ===== 微缩场景题库 =====
     const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
     let pState = { diff: "all", q: "", current: null, activePage: "bench" };
-    const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
     function promptToast(msg) {
       const t = document.getElementById("promptToast");
@@ -1568,9 +1952,9 @@
       list.innerHTML = rows.map(p => `
         <button class="prompt-item${pState.current === p.no ? " active" : ""}" data-no="${esc(p.no)}">
           <span class="no">${esc(p.no)}</span>
-          <span class="t">${esc(p.title)}</span>
+          <span class="t" lang="zh-CN">${esc(p.title)}</span>
           <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
-          <span class="sz">${t("charsLabel", p.chars)}</span>
+          <span class="sz">${esc(t("charsLabel", p.chars))}</span>
         </button>`).join("");
       list.querySelectorAll(".prompt-item").forEach(btn =>
         btn.addEventListener("click", () => selectPrompt(btn.dataset.no, { copy: true })));
@@ -1581,11 +1965,11 @@
       const box = document.getElementById("promptDetail");
       if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">${t("selectPrompt")}</p>`; return; }
       box.innerHTML = `
-        <h3>${esc(p.no)} · ${esc(p.title)}</h3>
+        <h3 lang="zh-CN">${esc(p.no)} · ${esc(p.title)}</h3>
         <div class="prompt-meta">
           <span>${t("metaDifficulty")} <b>${esc(diffLabel(p.difficulty))}</b></span>
-          <span>${t("metaBody")} <b>${p.chars}</b> ${t("metaChars")}</span>
-          <span><b>${p.paragraphs}</b> ${t("metaParas")}</span>
+          <span>${t("metaBody")} <b>${esc(p.chars)}</b> ${t("metaChars")}</span>
+          <span><b>${esc(p.paragraphs)}</b> ${t("metaParas")}</span>
           ${p.source ? `<span>${t("metaSource")} <b>${esc(p.source)}</b></span>` : ""}
         </div>
         <div class="prompt-actions">
@@ -1593,7 +1977,7 @@
           <button id="prevPromptBtn">${t("prevPrompt")}</button>
           <button id="nextPromptBtn">${t("nextPrompt")}</button>
         </div>
-        <pre class="prompt-body">${esc(p.prompt)}</pre>`;
+        <pre class="prompt-body" lang="zh-CN">${esc(p.prompt)}</pre>`;
       document.getElementById("copyPromptBtn").addEventListener("click", () => copyPrompt(p));
       document.getElementById("prevPromptBtn").addEventListener("click", () => stepPrompt(-1));
       document.getElementById("nextPromptBtn").addEventListener("click", () => stepPrompt(1));
