@@ -826,7 +826,7 @@
         </div>
       </section>
       <div class="footer-note">
-        <span data-i18n-html="promptsFoot1">提示：点左侧标题即复制；键盘 <code>↑</code>/<code>↓</code> 切换，<code>C</code> 复制当前。</span>
+        <span data-i18n-html="promptsFoot1">提示：点击左侧提示词或「复制提示词」按钮即可复制；焦点位于提示词列表内时可用 <code>↑</code>/<code>↓</code> 切换。</span>
         <span data-i18n-html="promptsFoot2">数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段</span>
       </div>
     </div>
@@ -980,7 +980,7 @@
         promptDetailTitle: "提示词明细",
         exportPromptsBtn: "导出当前筛选 JSON",
         promptListAria: "提示词列表",
-        promptsFoot1: "提示：点左侧标题即复制；键盘 <code>↑</code>/<code>↓</code> 切换，<code>C</code> 复制当前。",
+        promptsFoot1: "提示：点击左侧提示词或「复制提示词」按钮即可复制；焦点位于提示词列表内时可用 <code>↑</code>/<code>↓</code> 切换。",
         promptsFoot2: "数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段",
         kpiCountSub: (d, s) => `2×B65: ${d} 条 · 1×B65: ${s} 条`,
         noMatchData: "无匹配数据", noPrefill: "无 prefill 记录", noTtft: "无 TTFT 记录",
@@ -1034,7 +1034,7 @@
         promptDetailTitle: "Prompt details",
         exportPromptsBtn: "Export filtered JSON",
         promptListAria: "Prompt list",
-        promptsFoot1: "Tip: click a title on the left to copy; ↑/↓ to navigate, C to copy current.",
+        promptsFoot1: "Tip: click a prompt or the Copy button to copy; use <code>↑</code>/<code>↓</code> inside the prompt list to navigate.",
         promptsFoot2: "Data: <code>prompts/diorama-100.json</code> · no model-brand fields",
         tierRuleEn: "Difficulty rule: Easy ≤350 chars and ≤5 paragraphs · Medium otherwise · Hard ≥1200 chars or ≥20 paragraphs (Easy 40 / Medium 37 / Hard 25)",
         kpiCountSub: (d, s) => `2×B65: ${d} · 1×B65: ${s}`,
@@ -1556,6 +1556,10 @@
     function renderPromptList() {
       const rows = getFilteredPrompts();
       const list = document.getElementById("promptList");
+      const focusedItem = list.contains(document.activeElement)
+        ? document.activeElement.closest(".prompt-item")
+        : null;
+      const focusedNo = focusedItem ? focusedItem.dataset.no : null;
       document.getElementById("promptCountSub").textContent =
         t("promptCountSub", rows.length, PROMPTS.length,
           PROMPTS.filter(p=>p.difficulty==="简单").length,
@@ -1565,20 +1569,31 @@
         list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">${t("noPrompts")}</div>`;
         return;
       }
-      list.innerHTML = rows.map(p => `
-        <button class="prompt-item${pState.current === p.no ? " active" : ""}" data-no="${esc(p.no)}">
+      list.innerHTML = rows.map(p => {
+        const isActive = pState.current === p.no;
+        return `
+        <button class="prompt-item${isActive ? " active" : ""}" data-no="${esc(p.no)}"${isActive ? ' aria-current="true"' : ""}>
           <span class="no">${esc(p.no)}</span>
           <span class="t">${esc(p.title)}</span>
           <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
           <span class="sz">${t("charsLabel", p.chars)}</span>
-        </button>`).join("");
+        </button>`;
+      }).join("");
       list.querySelectorAll(".prompt-item").forEach(btn =>
         btn.addEventListener("click", () => selectPrompt(btn.dataset.no, { copy: true })));
+      if (focusedNo !== null) {
+        const items = Array.from(list.querySelectorAll(".prompt-item"));
+        const target = items.find(b => b.dataset.no === focusedNo) || items.find(b => b.dataset.no === pState.current);
+        if (target) target.focus();
+      }
     }
 
     function renderPromptDetail() {
       const p = PROMPTS.find(x => x.no === pState.current);
       const box = document.getElementById("promptDetail");
+      const activeActionId = box.contains(document.activeElement) && document.activeElement.id
+        ? document.activeElement.id
+        : null;
       if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">${t("selectPrompt")}</p>`; return; }
       box.innerHTML = `
         <h3>${esc(p.no)} · ${esc(p.title)}</h3>
@@ -1597,33 +1612,56 @@
       document.getElementById("copyPromptBtn").addEventListener("click", () => copyPrompt(p));
       document.getElementById("prevPromptBtn").addEventListener("click", () => stepPrompt(-1));
       document.getElementById("nextPromptBtn").addEventListener("click", () => stepPrompt(1));
+      if (activeActionId) {
+        const restoreBtn = document.getElementById(activeActionId);
+        if (restoreBtn) restoreBtn.focus();
+      }
     }
 
     function selectPrompt(no, { copy = false } = {}) {
       if (!PROMPTS.some(p => p.no === no)) return;
       pState.current = no;
-      renderPromptList();
+      const list = document.getElementById("promptList");
+      if (list) {
+        list.querySelectorAll(".prompt-item").forEach(btn => {
+          const isActive = btn.dataset.no === no;
+          btn.classList.toggle("active", isActive);
+          if (isActive) btn.setAttribute("aria-current", "true");
+          else btn.removeAttribute("aria-current");
+        });
+      }
       renderPromptDetail();
       if (copy) copyPrompt(PROMPTS.find(p => p.no === no));
     }
 
-    function stepPrompt(d) {
+    function stepPrompt(d, { copy = false, focusItem = false } = {}) {
       const rows = getFilteredPrompts();
       if (!rows.length) return;
       const i = rows.findIndex(p => p.no === pState.current);
-      const n = rows[(i + d + rows.length) % rows.length];
-      selectPrompt(n.no, { copy: true });
+      const idx = i < 0 ? (d > 0 ? 0 : rows.length - 1) : (i + d + rows.length) % rows.length;
+      const n = rows[idx];
+      selectPrompt(n.no, { copy });
+      if (focusItem) {
+        const list = document.getElementById("promptList");
+        const btn = list && Array.from(list.querySelectorAll(".prompt-item")).find(b => b.dataset.no === n.no);
+        if (btn) {
+          btn.focus();
+          btn.scrollIntoView({ block: "nearest" });
+        }
+      }
     }
 
     async function copyPrompt(p) {
       let ok = false;
       try { await navigator.clipboard.writeText(p.prompt); ok = true; }
       catch {
+        const prevFocus = document.activeElement;
         const ta = document.createElement("textarea");
         ta.value = p.prompt; ta.style.position = "fixed"; ta.style.opacity = "0";
         document.body.appendChild(ta); ta.select();
         try { ok = document.execCommand("copy"); } catch {}
         ta.remove();
+        if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === "function") prevFocus.focus();
       }
       promptToast(ok ? t("copiedToast", `${p.no} ${p.title}`) : t("copyFail"));
     }
@@ -1658,12 +1696,11 @@
           document.getElementById("page-bench").hidden = pState.activePage !== "bench";
           document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
         }));
-      document.addEventListener("keydown", e => {
+      document.getElementById("promptList").addEventListener("keydown", e => {
         if (pState.activePage !== "prompts") return;
-        if (e.target.tagName === "INPUT") return;
-        if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1); }
-        if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1); }
-        if (e.key.toLowerCase() === "c") { const p = PROMPTS.find(x => x.no === pState.current); if (p) copyPrompt(p); }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1, { copy: false, focusItem: true }); }
+        if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1, { copy: false, focusItem: true }); }
       });
       renderPromptList();
       if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
