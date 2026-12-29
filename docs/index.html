@@ -882,8 +882,8 @@
     </header>
 
     <nav class="page-tabs" aria-label="页面切换" data-i18n-aria="navAria">
-      <button class="page-tab active" data-page="bench" data-i18n="tabBench">基准看板</button>
-      <button class="page-tab" data-page="prompts" data-i18n="tabPrompts">微缩场景题库</button>
+      <button type="button" class="page-tab active" id="tab-bench" data-page="bench" aria-controls="page-bench" data-i18n="tabBench">基准看板</button>
+      <button type="button" class="page-tab" id="tab-prompts" data-page="prompts" aria-controls="page-prompts" data-i18n="tabPrompts">微缩场景题库</button>
     </nav>
 
     <main id="main-content" tabindex="-1">
@@ -913,7 +913,7 @@
 
     <section class="controls-card">
       <div class="control-group">
-        <div class="segmented" id="gpuFilter">
+        <div class="segmented" id="gpuFilter" role="group" aria-label="显卡数量筛选" data-i18n-aria="gpuFilterAria">
           <button class="seg-btn active" data-gpu="all" data-i18n="gpuAll">全部卡数</button>
           <button class="seg-btn" data-gpu="1" data-i18n="gpu1">1×B65 单卡</button>
           <button class="seg-btn" data-gpu="2" data-i18n="gpu2">2×B65 双卡</button>
@@ -947,7 +947,7 @@
             <h2 class="panel-title" data-i18n="barTitle">速度横评（按模型独立分图）</h2>
             <div class="panel-subtitle" data-i18n="barSub">每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本</div>
           </div>
-          <div class="segmented" id="metricToggle">
+          <div class="segmented" id="metricToggle" role="group" aria-label="指标切换" data-i18n-aria="metricToggleAria">
             <button class="seg-btn active" data-metric="decode">Decode (tok/s)</button>
             <button class="seg-btn" data-metric="prefill">Prefill (tok/s)</button>
           </div>
@@ -1015,7 +1015,7 @@
           <span class="prompt-rule" id="promptRule"></span>
         </div>
         <div class="prompt-toolbar">
-          <div class="segmented" id="diffFilter">
+          <div class="segmented" id="diffFilter" role="group" aria-label="难度筛选" data-i18n-aria="diffFilterAria">
             <button class="seg-btn active" data-diff="all" data-i18n="diffAll">全部</button>
             <button class="seg-btn" data-diff="简单" data-i18n="diffEasy">简单</button>
             <button class="seg-btn" data-diff="普通" data-i18n="diffMid">普通</button>
@@ -1039,7 +1039,7 @@
         </div>
       </section>
       <div class="footer-note">
-        <span data-i18n-html="promptsFoot1">提示：点左侧标题即复制；键盘 <code>↑</code>/<code>↓</code> 切换，<code>C</code> 复制当前。</span>
+        <span data-i18n-html="promptsFoot1">提示：点击提示词或「复制」按钮复制；焦点在左侧列表内时可用 <code>↑</code>/<code>↓</code> 切换。</span>
         <span data-i18n-html="promptsFoot2">数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段</span>
       </div>
     </div>
@@ -1054,6 +1054,7 @@
       {
         id: "01",
         name: "轻盈空灵",
+        nameEn: "Airy & Ethereal",
         primary: "#BDE4FC",
         secondary: "#1A45B8",
         secondaryText: "#1A45B8",
@@ -1074,6 +1075,7 @@
       {
         id: "02",
         name: "深瞳精密",
+        nameEn: "Deep Precision",
         primary: "#0F524C",
         secondary: "#28AD9E",
         secondaryText: "#6AE8D9",
@@ -1094,6 +1096,7 @@
       {
         id: "03",
         name: "复古鲜活",
+        nameEn: "Retro Vivid",
         primary: "#BFE8CA",
         secondary: "#1A47B8",
         secondaryText: "#1A47B8",
@@ -1114,6 +1117,7 @@
       {
         id: "04",
         name: "极简冷峻",
+        nameEn: "Minimal Cool",
         primary: "#D2E2EE",
         secondary: "#15294A",
         secondaryText: "#15294A",
@@ -1134,6 +1138,7 @@
       {
         id: "05",
         name: "硬核潮流",
+        nameEn: "Hardcore Bold",
         primary: "#CBF1E0",
         secondary: "#0E3B32",
         secondaryText: "#0E3B32",
@@ -1154,6 +1159,7 @@
       {
         id: "06",
         name: "炽热冷曜",
+        nameEn: "Ember Obsidian",
         primary: "#FFD6BF",
         secondary: "#122347",
         secondaryText: "#122347",
@@ -1174,6 +1180,7 @@
       {
         id: "07",
         name: "清新明快",
+        nameEn: "Fresh & Bright",
         primary: "#CFE5F7",
         secondary: "#0267B3",
         secondaryText: "#025A9E",
@@ -1201,6 +1208,10 @@
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
         langAria: "语言切换",
         paletteAria: "配色方案切换",
+        gpuFilterAria: "显卡数量筛选",
+        metricToggleAria: "指标切换",
+        diffFilterAria: "难度筛选",
+        paletteBtnAria: (id, name) => `配色方案 ${id} ${name}`,
         navAria: "页面切换",
         tabBench: "基准看板",
         tabPrompts: "微缩场景题库",
@@ -1234,7 +1245,7 @@
         promptDetailTitle: "提示词明细",
         exportPromptsBtn: "导出当前筛选 JSON",
         promptListAria: "提示词列表",
-        promptsFoot1: "提示：点左侧标题即复制；键盘 <code>↑</code>/<code>↓</code> 切换，<code>C</code> 复制当前。",
+        promptsFoot1: "提示：点击提示词或「复制」按钮复制；焦点在左侧列表内时可用 <code>↑</code>/<code>↓</code> 切换。",
         promptsFoot2: "数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段",
         kpiCountSub: (d, s) => `2×B65: ${d} 条 · 1×B65: ${s} 条`,
         noMatchData: "无匹配数据", noPrefill: "无 prefill 记录", noTtft: "无 TTFT 记录",
@@ -1286,6 +1297,10 @@
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
         langAria: "Language switcher",
         paletteAria: "Palette switcher",
+        gpuFilterAria: "GPU count filter",
+        metricToggleAria: "Chart metric",
+        diffFilterAria: "Difficulty filter",
+        paletteBtnAria: (id, name) => `Palette ${id} ${name}`,
         navAria: "Page tabs",
         tabBench: "Benchmark",
         tabPrompts: "Diorama Prompts",
@@ -1319,7 +1334,7 @@
         promptDetailTitle: "Prompt details",
         exportPromptsBtn: "Export filtered JSON",
         promptListAria: "Prompt list",
-        promptsFoot1: "Tip: click a title on the left to copy; ↑/↓ to navigate, C to copy current.",
+        promptsFoot1: "Tip: click a prompt or the Copy button to copy; ↑/↓ navigate inside the prompt list.",
         promptsFoot2: "Data: <code>prompts/diorama-100.json</code> · no model-brand fields",
         tierRuleEn: "Difficulty rule: Easy ≤350 chars and ≤5 paragraphs · Medium otherwise · Hard ≥1200 chars or ≥20 paragraphs (Easy 40 / Medium 37 / Hard 25)",
         kpiCountSub: (d, s) => `2×B65: ${d} · 1×B65: ${s}`,
@@ -1395,20 +1410,98 @@
 
     const esc = s => (s === null || s === undefined ? "" : String(s)).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
-    function applyLang() {
+
+    function syncToggleGroup(container, isActive) {
+      if (!container) return;
+      container.querySelectorAll("button").forEach(btn => {
+        const active = !!isActive(btn);
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+    }
+
+    function initToggleGroup(selector, { getIsActive, onSelect }) {
+      const container = document.querySelector(selector);
+      if (!container) return;
+      if (!container.hasAttribute("role")) container.setAttribute("role", "group");
+      container.querySelectorAll("button").forEach(btn => {
+        if (!btn.hasAttribute("type")) btn.setAttribute("type", "button");
+        btn.addEventListener("click", () => onSelect(btn));
+      });
+      syncToggleGroup(container, getIsActive);
+    }
+
+    function initTablist(navSelector, onChange) {
+      const nav = document.querySelector(navSelector);
+      if (!nav) return;
+      const tabs = [...nav.querySelectorAll(".page-tab")];
+      if (!tabs.length) return;
+      nav.setAttribute("role", "tablist");
+
+      const applyActive = (page, { focus = false } = {}) => {
+        tabs.forEach(tab => {
+          const active = tab.dataset.page === page;
+          const panel = document.getElementById(`page-${tab.dataset.page}`);
+          tab.setAttribute("role", "tab");
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+          tab.setAttribute("tabindex", active ? "0" : "-1");
+          tab.classList.toggle("active", active);
+          if (panel) {
+            panel.setAttribute("role", "tabpanel");
+            panel.setAttribute("aria-labelledby", tab.id || `tab-${tab.dataset.page}`);
+            panel.hidden = !active;
+          }
+          if (active && focus) tab.focus();
+        });
+        if (onChange) onChange(page);
+      };
+
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener("click", () => applyActive(tab.dataset.page));
+        tab.addEventListener("keydown", e => {
+          let nextIdx = null;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = tabs.length - 1;
+          if (nextIdx !== null) {
+            e.preventDefault();
+            applyActive(tabs[nextIdx].dataset.page, { focus: true });
+          }
+        });
+      });
+
+      applyActive(pState.activePage);
+    }
+
+    function updatePaletteAriaLabels() {
+      document.querySelectorAll(".palette-btn").forEach(btn => {
+        const p = PALETTES.find(x => x.id === btn.dataset.id);
+        if (!p) return;
+        const label = t("paletteBtnAria", p.id, LANG === "zh" ? p.name : p.nameEn);
+        btn.setAttribute("aria-label", label);
+        btn.removeAttribute("title");
+      });
+    }
+
+    function applyLang({ render = true } = {}) {
       document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
       document.title = LANG === "zh" ? "arc-b65-llm-bench · 交互式基准测试看板" : "arc-b65-llm-bench · Interactive Benchmark Dashboard";
       document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
       document.querySelectorAll("[data-i18n-html]").forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
       document.querySelectorAll("[data-i18n-placeholder]").forEach(el => { el.placeholder = t(el.dataset.i18nPlaceholder); });
       document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
-      document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
+      syncToggleGroup(document.getElementById("langSwitch"), b => b.dataset.lang === LANG);
+      updatePaletteAriaLabels();
       const rule = document.getElementById("promptRule");
       if (rule) {
         const tierRule = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA && PROMPT_DATA.tier_rule) ? PROMPT_DATA.tier_rule : "";
         rule.textContent = LANG === "zh" ? tierRule : t("tierRuleEn");
       }
-      updateAll();
+      if (render) {
+        updateAll();
+        renderLineChart();
+      }
       if (promptsLoadState !== "idle") {
         renderPromptList();
         if (promptsLoadState === "loaded" && pState.current) renderPromptDetail();
@@ -1416,13 +1509,14 @@
     }
 
     function initLang() {
-      document.querySelectorAll(".lang-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
+      initToggleGroup("#langSwitch", {
+        getIsActive: b => b.dataset.lang === LANG,
+        onSelect: btn => {
           if (btn.dataset.lang === LANG) return;
           LANG = btn.dataset.lang;
           localStorage.setItem("b65_lang", LANG);
           applyLang();
-        });
+        }
       });
     }
 
@@ -1446,7 +1540,7 @@
       return PALETTES.find(p => p.id === state.paletteId) || PALETTES[3];
     }
 
-    function applyPalette(id) {
+    function applyPalette(id, { render = true } = {}) {
       state.paletteId = id;
       localStorage.setItem("b65_palette", id);
       const p = getActivePalette();
@@ -1468,10 +1562,11 @@
       root.setProperty("--accent-soft", p.accentSoft || hexToRgba(p.accent, 0.14));
       root.setProperty("--focus-ring", p.focusRing);
 
-      document.querySelectorAll(".palette-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.id === id);
-      });
-      renderCharts();
+      syncToggleGroup(document.getElementById("paletteBar"), btn => btn.dataset.id === id);
+      if (render) {
+        renderBarChart();
+        renderLineChart();
+      }
     }
 
     function hexToRgba(hex, alpha) {
@@ -1486,13 +1581,15 @@
       const bar = document.getElementById("paletteBar");
       PALETTES.forEach(p => {
         const btn = document.createElement("button");
+        btn.type = "button";
         btn.className = "palette-btn";
         btn.dataset.id = p.id;
-        btn.title = `${p.id} ${p.name} (60% ${p.primary} / 30% ${p.secondary} / 10% ${p.accent})`;
-        btn.innerHTML = `<span class="swatches"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>`;
+        btn.innerHTML = `<span class="swatches" aria-hidden="true"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>`;
         btn.addEventListener("click", () => applyPalette(p.id));
         bar.appendChild(btn);
       });
+      syncToggleGroup(bar, btn => btn.dataset.id === state.paletteId);
+      updatePaletteAriaLabels();
     }
 
     function initFilters() {
@@ -1525,29 +1622,34 @@
         engineSelect.appendChild(opt);
       });
 
-      document.querySelectorAll("#gpuFilter .seg-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#gpuFilter .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
+      initToggleGroup("#gpuFilter", {
+        getIsActive: b => b.dataset.gpu === state.gpu,
+        onSelect: btn => {
           state.gpu = btn.dataset.gpu;
+          syncToggleGroup(document.getElementById("gpuFilter"), b => b.dataset.gpu === state.gpu);
           updateAll();
-        });
+        }
       });
 
-      document.querySelectorAll("#metricToggle .seg-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#metricToggle .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
+      initToggleGroup("#metricToggle", {
+        getIsActive: b => b.dataset.metric === state.metric,
+        onSelect: btn => {
           state.metric = btn.dataset.metric;
-          renderCharts();
-        });
+          syncToggleGroup(document.getElementById("metricToggle"), b => b.dataset.metric === state.metric);
+          renderBarChart();
+        }
       });
 
       modelSelect.addEventListener("change", e => { state.model = e.target.value; updateAll(); });
       engineSelect.addEventListener("change", e => { state.engine = e.target.value; updateAll(); });
       trendSelect.addEventListener("change", e => { state.trendModel = e.target.value; renderLineChart(); });
       document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll(); });
-      document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); updateAll(); });
+      let searchDebounceTimer = null;
+      document.getElementById("searchInput").addEventListener("input", e => {
+        state.search = e.target.value.trim().toLowerCase();
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => updateAll(), 150);
+      });
 
       document.querySelectorAll("thead th[data-sort] .sort-btn").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -1719,12 +1821,12 @@
       chartBox.insertAdjacentElement("afterend", details);
     }
 
-    function renderBarChart() {
+    function renderBarChart(inputRows = getFilteredData()) {
       const p = getActivePalette();
       const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
       const metricLabel = state.metric === "decode" ? "Decode (tok/s)" : "Prefill (tok/s)";
       const metricShort = state.metric === "decode" ? "Decode" : "Prefill";
-      const rows = getFilteredData().filter(r => r[metricKey] !== null);
+      const rows = inputRows.filter(r => r[metricKey] !== null);
       const container = document.getElementById("modelCharts");
 
       barCharts.forEach(c => c.destroy());
@@ -1752,6 +1854,8 @@
         container.appendChild(notice);
       }
 
+      const frag = document.createDocumentFragment();
+      const pendingCharts = [];
       models.forEach(model => {
         const items = groups.get(model).sort((a, b) => b[metricKey] - a[metricKey]);
         const max = Math.max(...items.map(r => r[metricKey]));
@@ -1769,7 +1873,7 @@
           box.hidden = true;
         }
         card.append(head, box);
-        container.appendChild(card);
+        frag.appendChild(card);
 
         const shortEngine = e => e.replace("intel-arc-inference-server", "intel-arc").replace("xenithium-server", "xenithium");
         const labels = items.map(r => `${r.date.slice(5)} · ${r.gpu_count}× · ${shortEngine(r.engine)} · ${trData(r.version.split("(")[0].trim())}`);
@@ -1811,8 +1915,12 @@
           rows: a11yRows
         });
 
-        if (!hasChartJs) return;
+        if (hasChartJs) pendingCharts.push({ canvas, labels, values, colors, items });
+      });
+      container.appendChild(frag);
 
+      if (!hasChartJs) return;
+      pendingCharts.forEach(({ canvas, labels, values, colors, items }) => {
         barCharts.push(new Chart(canvas, {
           type: "bar",
           data: {
@@ -1999,8 +2107,8 @@
       renderLineChart();
     }
 
-    function renderTable() {
-      const rows = getFilteredData();
+    function renderTable(inputRows = getFilteredData()) {
+      const rows = [...inputRows];
       const key = state.sortKey;
       const dir = state.sortDir === "asc" ? 1 : -1;
 
@@ -2057,19 +2165,39 @@
     function updateAll() {
       const rows = getFilteredData();
       updateKPIs(rows);
-      renderCharts();
-      renderTable();
+      renderBarChart(rows);
+      renderTable(rows);
     }
 
     // ===== 微缩场景题库（按需懒加载 assets/prompts.js） =====
     let PROMPTS = [];
+    let PROMPT_BY_NO = new Map();
+    let PROMPT_DIFF_COUNTS = { "简单": 0, "普通": 0, "困难": 0 };
+    let PROMPT_SEARCH_INDEX = [];
     let promptsLoadState = "idle"; // "idle" | "loading" | "loaded" | "error"
     let promptsLoadPromise = null;
+    let promptSearchTimer = null;
     let pState = { diff: "all", q: "", current: null, activePage: "bench" };
+
+    function rebuildPromptIndexes() {
+      PROMPT_BY_NO = new Map();
+      PROMPT_DIFF_COUNTS = { "简单": 0, "普通": 0, "困难": 0 };
+      PROMPT_SEARCH_INDEX = PROMPTS.map(p => {
+        PROMPT_BY_NO.set(p.no, p);
+        if (p.difficulty in PROMPT_DIFF_COUNTS) PROMPT_DIFF_COUNTS[p.difficulty] += 1;
+        return {
+          no: p.no,
+          difficulty: p.difficulty,
+          hay: `${p.title || ""}\n${p.source || ""}\n${p.prompt || ""}`.toLowerCase(),
+          prompt: p
+        };
+      });
+    }
 
     function syncPromptsFromGlobal() {
       if (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA && Array.isArray(PROMPT_DATA.prompts)) {
         PROMPTS = PROMPT_DATA.prompts;
+        rebuildPromptIndexes();
         promptsLoadState = "loaded";
         return true;
       }
@@ -2105,9 +2233,9 @@
         script.onload = () => {
           if (syncPromptsFromGlobal()) {
             updatePromptRule();
-            renderPromptList();
             const filtered = getFilteredPrompts();
-            const target = (filtered.length ? filtered[0] : PROMPTS[0]);
+            renderPromptList(filtered);
+            const target = filtered.length ? filtered[0] : PROMPTS[0];
             if (target && !pState.current) {
               selectPrompt(target.no, { copy: false });
             } else {
@@ -2143,13 +2271,45 @@
 
     function getFilteredPrompts() {
       const q = pState.q.trim().toLowerCase();
-      return PROMPTS.filter(p =>
-        (pState.diff === "all" || p.difficulty === pState.diff) &&
-        (!q || p.title.toLowerCase().includes(q) || p.no === q ||
-          (p.source || "").toLowerCase().includes(q) || p.prompt.toLowerCase().includes(q)));
+      return PROMPT_SEARCH_INDEX
+        .filter(entry =>
+          (pState.diff === "all" || entry.difficulty === pState.diff) &&
+          (!q || entry.no === q || entry.hay.includes(q)))
+        .map(entry => entry.prompt);
     }
 
-    function renderPromptList() {
+    function flushPromptSearch() {
+      if (promptSearchTimer) {
+        clearTimeout(promptSearchTimer);
+        promptSearchTimer = null;
+      }
+      const input = document.getElementById("promptSearch");
+      if (input) pState.q = input.value;
+    }
+
+    function syncActivePromptItem({ focusItem = false } = {}) {
+      const list = document.getElementById("promptList");
+      if (!list) return;
+      let activeBtn = null;
+      list.querySelectorAll(".prompt-item").forEach(btn => {
+        const active = btn.dataset.no === pState.current;
+        btn.classList.toggle("active", active);
+        if (active) {
+          btn.setAttribute("aria-current", "true");
+          activeBtn = btn;
+        } else {
+          btn.removeAttribute("aria-current");
+        }
+      });
+      if (focusItem && activeBtn) {
+        activeBtn.focus();
+        if (typeof activeBtn.scrollIntoView === "function") {
+          activeBtn.scrollIntoView({ block: "nearest" });
+        }
+      }
+    }
+
+    function renderPromptList(rows = null) {
       const list = document.getElementById("promptList");
       const detail = document.getElementById("promptDetail");
       const countSub = document.getElementById("promptCountSub");
@@ -2176,31 +2336,40 @@
 
       if (promptsLoadState !== "loaded") return;
 
-      const rows = getFilteredPrompts();
-      countSub.textContent =
-        t("promptCountSub", rows.length, PROMPTS.length,
-          PROMPTS.filter(p=>p.difficulty==="简单").length,
-          PROMPTS.filter(p=>p.difficulty==="普通").length,
-          PROMPTS.filter(p=>p.difficulty==="困难").length);
-      if (!rows.length) {
+      const listHadFocus = list.contains(document.activeElement);
+      const filteredRows = rows || getFilteredPrompts();
+      countSub.textContent = t(
+        "promptCountSub",
+        filteredRows.length,
+        PROMPTS.length,
+        PROMPT_DIFF_COUNTS["简单"],
+        PROMPT_DIFF_COUNTS["普通"],
+        PROMPT_DIFF_COUNTS["困难"]
+      );
+      if (!filteredRows.length) {
         list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">${t("noPrompts")}</div>`;
         return;
       }
-      list.innerHTML = rows.map(p => `
-        <button class="prompt-item${pState.current === p.no ? " active" : ""}" data-no="${esc(p.no)}">
+      list.innerHTML = filteredRows.map(p => {
+        const active = pState.current === p.no;
+        return `
+        <button type="button" class="prompt-item${active ? " active" : ""}" data-no="${esc(p.no)}"${active ? ' aria-current="true"' : ""}>
           <span class="no">${esc(p.no)}</span>
           <span class="t" lang="zh-CN">${esc(p.title)}</span>
           <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
           <span class="sz">${esc(t("charsLabel", p.chars))}</span>
-        </button>`).join("");
-      list.querySelectorAll(".prompt-item").forEach(btn =>
-        btn.addEventListener("click", () => selectPrompt(btn.dataset.no, { copy: true })));
+        </button>`;
+      }).join("");
+      if (listHadFocus) {
+        syncActivePromptItem({ focusItem: true });
+      }
     }
 
-    function renderPromptDetail() {
-      const p = PROMPTS.find(x => x.no === pState.current);
+    function renderPromptDetail({ restoreFocusId = null } = {}) {
+      const p = PROMPT_BY_NO.get(pState.current);
       const box = document.getElementById("promptDetail");
       if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">${t("selectPrompt")}</p>`; return; }
+      const focusedId = restoreFocusId || (box.contains(document.activeElement) ? document.activeElement.id : null);
       box.innerHTML = `
         <h3 lang="zh-CN">${esc(p.no)} · ${esc(p.title)}</h3>
         <div class="prompt-meta">
@@ -2210,95 +2379,119 @@
           ${p.source ? `<span>${t("metaSource")} <b>${esc(p.source)}</b></span>` : ""}
         </div>
         <div class="prompt-actions">
-          <button class="primary" id="copyPromptBtn">${t("copyPrompt")}</button>
-          <button id="prevPromptBtn">${t("prevPrompt")}</button>
-          <button id="nextPromptBtn">${t("nextPrompt")}</button>
+          <button type="button" class="primary" id="copyPromptBtn">${t("copyPrompt")}</button>
+          <button type="button" id="prevPromptBtn">${t("prevPrompt")}</button>
+          <button type="button" id="nextPromptBtn">${t("nextPrompt")}</button>
         </div>
         <pre class="prompt-body" lang="zh-CN">${esc(p.prompt)}</pre>`;
       document.getElementById("copyPromptBtn").addEventListener("click", () => copyPrompt(p));
-      document.getElementById("prevPromptBtn").addEventListener("click", () => stepPrompt(-1));
-      document.getElementById("nextPromptBtn").addEventListener("click", () => stepPrompt(1));
+      document.getElementById("prevPromptBtn").addEventListener("click", () => stepPrompt(-1, { copy: false, focusItem: false, restoreFocusId: "prevPromptBtn" }));
+      document.getElementById("nextPromptBtn").addEventListener("click", () => stepPrompt(1, { copy: false, focusItem: false, restoreFocusId: "nextPromptBtn" }));
+      if (focusedId) {
+        const el = document.getElementById(focusedId);
+        if (el) el.focus();
+      }
     }
 
-    function selectPrompt(no, { copy = false } = {}) {
-      if (!PROMPTS.some(p => p.no === no)) return;
+    function selectPrompt(no, { copy = false, focusItem = false, restoreFocusId = null } = {}) {
+      const p = PROMPT_BY_NO.get(no);
+      if (!p) return;
       pState.current = no;
-      renderPromptList();
-      renderPromptDetail();
-      if (copy) copyPrompt(PROMPTS.find(p => p.no === no));
+      syncActivePromptItem({ focusItem });
+      renderPromptDetail({ restoreFocusId });
+      if (copy) copyPrompt(p);
     }
 
-    function stepPrompt(d) {
+    function stepPrompt(d, { copy = false, focusItem = false, restoreFocusId = null } = {}) {
       const rows = getFilteredPrompts();
       if (!rows.length) return;
       const i = rows.findIndex(p => p.no === pState.current);
       const n = rows[(i + d + rows.length) % rows.length];
-      selectPrompt(n.no, { copy: true });
+      selectPrompt(n.no, { copy, focusItem, restoreFocusId });
     }
 
     async function copyPrompt(p) {
       let ok = false;
       try { await navigator.clipboard.writeText(p.prompt); ok = true; }
       catch {
+        const prevFocus = document.activeElement;
         const ta = document.createElement("textarea");
         ta.value = p.prompt; ta.style.position = "fixed"; ta.style.opacity = "0";
         document.body.appendChild(ta); ta.select();
         try { ok = document.execCommand("copy"); } catch {}
         ta.remove();
+        if (prevFocus && typeof prevFocus.focus === "function") prevFocus.focus();
       }
       promptToast(ok ? t("copiedToast", `${p.no} ${p.title}`) : t("copyFail"));
     }
 
     function initPromptPage() {
       updatePromptRule();
-      document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
-        btn.addEventListener("click", () => {
-          document.querySelectorAll("#diffFilter .seg-btn").forEach(b => b.classList.remove("active"));
-          btn.classList.add("active");
+      initToggleGroup("#diffFilter", {
+        getIsActive: b => b.dataset.diff === pState.diff,
+        onSelect: btn => {
+          flushPromptSearch();
           pState.diff = btn.dataset.diff;
-          renderPromptList();
-          if (promptsLoadState === "loaded" && !getFilteredPrompts().some(p => p.no === pState.current)) {
-            const first = getFilteredPrompts()[0];
-            if (first) selectPrompt(first.no, { copy: false });
+          syncToggleGroup(document.getElementById("diffFilter"), b => b.dataset.diff === pState.diff);
+          const rows = promptsLoadState === "loaded" ? getFilteredPrompts() : null;
+          renderPromptList(rows);
+          if (rows && rows.length && !rows.some(p => p.no === pState.current)) {
+            selectPrompt(rows[0].no, { copy: false });
           }
-        }));
+        }
+      });
+
+      const list = document.getElementById("promptList");
+      list.addEventListener("click", e => {
+        const btn = e.target.closest(".prompt-item");
+        if (!btn || !list.contains(btn)) return;
+        selectPrompt(btn.dataset.no, { copy: true });
+      });
+      list.addEventListener("keydown", e => {
+        if (promptsLoadState !== "loaded") return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1, { copy: false, focusItem: true }); }
+        if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1, { copy: false, focusItem: true }); }
+      });
+
       document.getElementById("promptSearch").addEventListener("input", e => {
         pState.q = e.target.value;
-        renderPromptList();
+        clearTimeout(promptSearchTimer);
+        if (!pState.q.trim()) {
+          promptSearchTimer = null;
+          renderPromptList();
+          return;
+        }
+        promptSearchTimer = setTimeout(() => {
+          promptSearchTimer = null;
+          renderPromptList();
+        }, 150);
       });
+
       document.getElementById("exportPromptsBtn").addEventListener("click", () => {
+        flushPromptSearch();
         const blob = new Blob([JSON.stringify(getFilteredPrompts(), null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob), a = document.createElement("a");
         a.href = url; a.download = "diorama-prompts.json"; a.click(); URL.revokeObjectURL(url);
       });
-      document.querySelectorAll(".page-tab").forEach(tab =>
-        tab.addEventListener("click", () => {
-          document.querySelectorAll(".page-tab").forEach(t => t.classList.remove("active"));
-          tab.classList.add("active");
-          pState.activePage = tab.dataset.page;
-          document.getElementById("page-bench").hidden = pState.activePage !== "bench";
-          document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
-          if (pState.activePage === "prompts") {
-            ensurePromptsLoaded().catch(() => {});
-          }
-        }));
-      document.addEventListener("keydown", e => {
-        if (pState.activePage !== "prompts" || promptsLoadState !== "loaded") return;
-        if (e.target.tagName === "INPUT") return;
-        if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1); }
-        if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1); }
-        if (e.key.toLowerCase() === "c") { const p = PROMPTS.find(x => x.no === pState.current); if (p) copyPrompt(p); }
+
+      initTablist(".page-tabs", page => {
+        pState.activePage = page;
+        if (page === "prompts") {
+          ensurePromptsLoaded().catch(() => {});
+        }
       });
     }
 
     function bootDashboard() {
       initPaletteBar();
       initFilters();
-      applyPalette(state.paletteId);
-      updateAll();
       initPromptPage();
       initLang();
-      applyLang();
+      applyPalette(state.paletteId, { render: false });
+      applyLang({ render: false });
+      updateAll();
+      renderLineChart();
     }
 
     if (document.readyState === "loading") {
