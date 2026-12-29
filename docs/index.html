@@ -332,6 +332,12 @@
       border: 1px solid var(--border);
     }
 
+    .table-wrap:focus-visible {
+      outline: 2px solid var(--secondary);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
     table {
       width: 100%;
       border-collapse: collapse;
@@ -344,14 +350,33 @@
       color: var(--secondary);
       font-weight: 700;
       text-align: left;
-      padding: 10px 12px;
+      padding: 0;
       border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    thead th .sort-btn {
+      display: block;
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      text-align: inherit;
       white-space: nowrap;
       cursor: pointer;
       user-select: none;
     }
 
-    thead th:hover {
+    thead th .sort-btn:hover {
+      background: var(--primary);
+    }
+
+    thead th .sort-btn:focus-visible {
+      outline: 2px solid var(--secondary);
+      outline-offset: -2px;
+      box-shadow: inset 0 0 0 3px var(--accent);
       background: var(--primary);
     }
 
@@ -760,25 +785,25 @@
     <section class="panel">
       <div class="panel-header">
         <div>
-          <h2 class="panel-title" data-i18n="tableTitle">明细表（点击表头排序）</h2>
+          <h2 class="panel-title" id="benchTableTitle" data-i18n="tableTitle">明细表（点击表头排序）</h2>
           <div class="panel-subtitle" data-i18n="tableSub">精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求</div>
         </div>
         <button class="action-btn" id="exportJsonBtn" data-i18n="exportBtn">导出当前筛选 JSON</button>
       </div>
 
-      <div class="table-wrap">
-        <table>
+      <div class="table-wrap" tabindex="0" role="region" aria-labelledby="benchTableTitle">
+        <table aria-labelledby="benchTableTitle">
           <thead>
             <tr>
-              <th data-sort="date"><span data-i18n="thDate">日期</span><span class="sort-ind">▼</span></th>
-              <th data-sort="model"><span data-i18n="thModel">模型</span><span class="sort-ind"></span></th>
-              <th data-sort="gpu_count"><span data-i18n="thGpu">卡数</span><span class="sort-ind"></span></th>
-              <th data-sort="engine"><span data-i18n="thEngine">引擎 / 版本</span><span class="sort-ind"></span></th>
-              <th data-sort="quant"><span data-i18n="thQuant">量化</span><span class="sort-ind"></span></th>
-              <th data-sort="decode_tps" style="text-align:right"><span data-i18n="thDecode">Decode</span><span class="sort-ind"></span></th>
-              <th data-sort="prefill_tps" style="text-align:right"><span data-i18n="thPrefill">Prefill</span><span class="sort-ind"></span></th>
-              <th data-sort="ttft_short_ms" style="text-align:right"><span data-i18n="thTtft">短 TTFT</span><span class="sort-ind"></span></th>
-              <th data-sort="max_tested_ctx"><span data-i18n="thCtx">实测上下文</span><span class="sort-ind"></span></th>
+              <th scope="col" data-sort="date" aria-sort="descending"><button type="button" class="sort-btn"><span data-i18n="thDate">日期</span><span class="sort-ind" aria-hidden="true">▼</span></button></th>
+              <th scope="col" data-sort="model" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thModel">模型</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="gpu_count" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thGpu">卡数</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="engine" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thEngine">引擎 / 版本</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="quant" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thQuant">量化</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="decode_tps" aria-sort="none" style="text-align:right"><button type="button" class="sort-btn"><span data-i18n="thDecode">Decode</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="prefill_tps" aria-sort="none" style="text-align:right"><button type="button" class="sort-btn"><span data-i18n="thPrefill">Prefill</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="ttft_short_ms" aria-sort="none" style="text-align:right"><button type="button" class="sort-btn"><span data-i18n="thTtft">短 TTFT</span><span class="sort-ind" aria-hidden="true"></span></button></th>
+              <th scope="col" data-sort="max_tested_ctx" aria-sort="none"><button type="button" class="sort-btn"><span data-i18n="thCtx">实测上下文</span><span class="sort-ind" aria-hidden="true"></span></button></th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
@@ -1227,8 +1252,10 @@
       document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll(); });
       document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); updateAll(); });
 
-      document.querySelectorAll("thead th[data-sort]").forEach(th => {
-        th.addEventListener("click", () => {
+      document.querySelectorAll("thead th[data-sort] .sort-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const th = btn.closest("th[data-sort]");
+          if (!th) return;
           const key = th.dataset.sort;
           if (state.sortKey === key) {
             state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
@@ -1487,9 +1514,16 @@
         return String(va).localeCompare(String(vb)) * dir;
       });
 
-      document.querySelectorAll("thead th[data-sort] .sort-ind").forEach(el => el.textContent = "");
-      const activeTh = document.querySelector(`thead th[data-sort="${key}"] .sort-ind`);
-      if (activeTh) activeTh.textContent = state.sortDir === "asc" ? "▲" : "▼";
+      document.querySelectorAll("thead th[data-sort]").forEach(th => {
+        const ind = th.querySelector(".sort-ind");
+        if (th.dataset.sort === key) {
+          th.setAttribute("aria-sort", state.sortDir === "asc" ? "ascending" : "descending");
+          if (ind) ind.textContent = state.sortDir === "asc" ? "▲" : "▼";
+        } else {
+          th.setAttribute("aria-sort", "none");
+          if (ind) ind.textContent = "";
+        }
+      });
 
       const tbody = document.getElementById("tableBody");
       if (!rows.length) {
