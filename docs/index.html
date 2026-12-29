@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'" />
   <title>arc-b65-llm-bench · 交互式基准测试看板</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
-  <script src="assets/prompts.js"></script>
-  <script src="assets/data.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
+  <script defer src="assets/data.js"></script>
   <style>
     :root {
       /* Default: 04 极简冷峻聚焦 */
@@ -27,6 +26,7 @@
       --dual-bar: #15294A;
       --single-bar: #476E96;
       --accent-soft: rgba(255, 36, 20, 0.12);
+      --focus-ring: #15294A;
     }
 
     * { box-sizing: border-box; }
@@ -267,7 +267,7 @@
       padding: 6px 13px;
       border-radius: 7px;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
 
     .seg-btn.active {
@@ -282,7 +282,6 @@
       background: var(--bg-surface);
       color: var(--text-main);
       font-size: 0.84rem;
-      outline: none;
     }
 
     select:focus, input[type="search"]:focus {
@@ -353,6 +352,36 @@
       position: relative;
       height: 360px;
       width: 100%;
+    }
+
+    .chart-box.is-fallback {
+      height: auto;
+    }
+
+    .chart-fallback {
+      grid-column: 1 / -1;
+      padding: 14px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    .chart-fallback strong {
+      color: var(--text-main);
+    }
+
+    .prompt-status {
+      padding: 24px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+    }
+
+    .prompt-status .action-btn {
+      margin-top: 10px;
     }
 
     /* Table */
@@ -475,7 +504,7 @@
       font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
     .action-btn:hover {
@@ -551,7 +580,6 @@
       font-size: 0.86rem;
       font-family: inherit;
     }
-    .prompt-toolbar input:focus { outline: 2px solid var(--secondary); outline-offset: 1px; }
     .prompt-layout {
       display: grid;
       grid-template-columns: minmax(260px, 340px) 1fr;
@@ -565,6 +593,7 @@
     .prompt-list {
       max-height: 620px;
       overflow-y: auto;
+      padding: 6px;
       border-right: 1px solid var(--border);
       background: var(--bg-subtle);
     }
@@ -700,7 +729,7 @@
     .model-chart-head span { font-size: 0.74rem; color: var(--text-muted); }
     .model-chart-box { position: relative; width: 100%; }
 
-    /* Chart accessibility fallback & expandable data tables */
+    /* Visually hidden utility (chart fallbacks & accessible form labels) */
     .sr-only {
       position: absolute;
       width: 1px;
@@ -709,6 +738,7 @@
       margin: -1px;
       overflow: hidden;
       clip: rect(0, 0, 0, 0);
+      clip-path: inset(50%);
       white-space: nowrap;
       border: 0;
     }
@@ -787,6 +817,50 @@
       .prompt-detail { max-height: none; padding: 16px; }
       .prompt-rule { width: 100%; }
     }
+
+    /* Shared keyboard focus-visible indicator (WCAG 2.2 SC 2.4.7 / C40) */
+    a:not(.skip-link):focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    .page-tab:focus-visible,
+    .seg-btn:focus-visible,
+    .lang-btn:focus-visible,
+    .palette-btn:focus-visible,
+    .action-btn:focus-visible,
+    .prompt-item:focus-visible,
+    .prompt-actions button:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+      box-shadow: 0 0 0 2px var(--bg-surface);
+      position: relative;
+      z-index: 1;
+    }
+
+    .palette-btn.active:focus-visible {
+      box-shadow: 0 0 0 2px var(--bg-surface), 0 1px 4px rgba(0, 0, 0, 0.12);
+    }
+
+    .prompt-item.active:focus-visible {
+      box-shadow: inset 3px 0 0 var(--accent), 0 0 0 2px var(--bg-surface);
+    }
+
+    @media (forced-colors: active) {
+      a:focus-visible,
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      .page-tab:focus-visible,
+      .seg-btn:focus-visible,
+      .lang-btn:focus-visible,
+      .palette-btn:focus-visible,
+      .action-btn:focus-visible,
+      .prompt-item:focus-visible,
+      .prompt-actions button:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -799,11 +873,11 @@
       </div>
 
       <div class="header-tools">
-        <div class="lang-switch" id="langSwitch" aria-label="Language">
+        <div class="lang-switch" id="langSwitch" role="group" aria-label="语言切换" data-i18n-aria="langAria">
           <button class="lang-btn" data-lang="zh" lang="zh-CN">中文</button>
           <button class="lang-btn" data-lang="en" lang="en">EN</button>
         </div>
-        <div class="palette-bar" id="paletteBar" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
+        <div class="palette-bar" id="paletteBar" role="group" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
       </div>
     </header>
 
@@ -845,10 +919,12 @@
           <button class="seg-btn" data-gpu="2" data-i18n="gpu2">2×B65 双卡</button>
         </div>
 
+        <label for="modelFilter" class="sr-only" data-i18n="modelFilterLabel">按模型筛选</label>
         <select id="modelFilter">
           <option value="all" data-i18n="optAllModels">全部模型</option>
         </select>
 
+        <label for="engineFilter" class="sr-only" data-i18n="engineFilterLabel">按引擎筛选</label>
         <select id="engineFilter">
           <option value="all" data-i18n="optAllEngines">全部引擎</option>
         </select>
@@ -859,6 +935,7 @@
           <input type="checkbox" id="latestOnly" />
           <span data-i18n="latestOnly">仅看各模型+卡数最新最优</span>
         </label>
+        <label for="searchInput" class="sr-only" data-i18n="searchInputLabel">搜索模型、量化或引擎</label>
         <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." data-i18n-placeholder="searchPlaceholder" />
       </div>
     </section>
@@ -884,6 +961,7 @@
             <h2 class="panel-title" data-i18n="trendTitle">版本演进趋势</h2>
             <div class="panel-subtitle" id="trendSubtitle" data-i18n="trendSubDefault">按日期追踪同模型在引擎迭代中的 Decode 变化</div>
           </div>
+          <label for="trendModelSelect" class="sr-only" data-i18n="trendModelLabel">选择演进趋势模型</label>
           <select id="trendModelSelect"></select>
         </div>
         <div class="chart-box">
@@ -990,7 +1068,8 @@
         textMuted: "#364E70",
         border: "#C3DDF0",
         dualBar: "#1A45B8",
-        singleBar: "#1D75B3"
+        singleBar: "#1D75B3",
+        focusRing: "#1A45B8"
       },
       {
         id: "02",
@@ -1009,7 +1088,8 @@
         textMuted: "#A8CFCB",
         border: "#22635D",
         dualBar: "#2EC4B3",
-        singleBar: "#8BE5DA"
+        singleBar: "#8BE5DA",
+        focusRing: "#5CE1D3"
       },
       {
         id: "03",
@@ -1028,7 +1108,8 @@
         textMuted: "#335243",
         border: "#BCD9C5",
         dualBar: "#1A47B8",
-        singleBar: "#227A3B"
+        singleBar: "#227A3B",
+        focusRing: "#1A47B8"
       },
       {
         id: "04",
@@ -1047,7 +1128,8 @@
         textMuted: "#3B4F66",
         border: "#CBD6E2",
         dualBar: "#15294A",
-        singleBar: "#476E96"
+        singleBar: "#476E96",
+        focusRing: "#15294A"
       },
       {
         id: "05",
@@ -1066,7 +1148,8 @@
         textMuted: "#30544C",
         border: "#B7E0CE",
         dualBar: "#0E3B32",
-        singleBar: "#267A61"
+        singleBar: "#267A61",
+        focusRing: "#0E3B32"
       },
       {
         id: "06",
@@ -1085,7 +1168,8 @@
         textMuted: "#3E4C66",
         border: "#CFD6E3",
         dualBar: "#122347",
-        singleBar: "#C44206"
+        singleBar: "#C44206",
+        focusRing: "#122347"
       },
       {
         id: "07",
@@ -1104,7 +1188,8 @@
         textMuted: "#39526B",
         border: "#C0D8EC",
         dualBar: "#0267B3",
-        singleBar: "#2E7AB8"
+        singleBar: "#2E7AB8",
+        focusRing: "#006BB8"
       }
     ];
 
@@ -1114,6 +1199,7 @@
       zh: {
         skipToMain: "跳转到主要内容",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
+        langAria: "语言切换",
         paletteAria: "配色方案切换",
         navAria: "页面切换",
         tabBench: "基准看板",
@@ -1123,13 +1209,16 @@
         kpiMinTtft: "最低短上下文 TTFT",
         kpiCount: "匹配记录数",
         gpuAll: "全部卡数", gpu1: "1×B65 单卡", gpu2: "2×B65 双卡",
+        modelFilterLabel: "按模型筛选", engineFilterLabel: "按引擎筛选",
         optAllModels: "全部模型", optAllEngines: "全部引擎",
         latestOnly: "仅看各模型+卡数最新最优",
+        searchInputLabel: "搜索模型、量化或引擎",
         searchPlaceholder: "搜索模型、量化、引擎...",
         barTitle: "速度横评（按模型独立分图）",
         barSub: "每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本",
         trendTitle: "版本演进趋势",
         trendSubDefault: "按日期追踪同模型在引擎迭代中的 Decode 变化",
+        trendModelLabel: "选择演进趋势模型",
         tableTitle: "明细表（点击表头排序）",
         tableSub: "精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求",
         exportBtn: "导出当前筛选 JSON",
@@ -1150,6 +1239,12 @@
         kpiCountSub: (d, s) => `2×B65: ${d} 条 · 1×B65: ${s} 条`,
         noMatchData: "无匹配数据", noPrefill: "无 prefill 记录", noTtft: "无 TTFT 记录",
         noBarData: "当前筛选没有匹配的柱状图数据",
+        chartFallbackTitle: "图表库未加载",
+        chartFallbackMsg: "Chart.js 未能加载（离线或 CDN 不可用），当前仅隐藏图形渲染；上方 KPI、可展开数据表、下方明细表与题库仍可正常使用。",
+        promptsLoading: "正在按需加载题库数据…",
+        promptsLoadError: "题库数据（assets/prompts.js）加载失败，请检查文件或网络后重试。",
+        promptsLoadErrorShort: "题库加载失败",
+        promptsRetry: "重新加载",
         barCount: (n) => `${n} 条`,
         tipDate: "日期", tipEngine: "引擎", tipQuant: "量化", tipCtx: "上下文",
         trendSub: (m, n) => `${m} · 共 ${n} 次记录（Decode tok/s）`,
@@ -1189,6 +1284,7 @@
       en: {
         skipToMain: "Skip to main content",
         subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
+        langAria: "Language switcher",
         paletteAria: "Palette switcher",
         navAria: "Page tabs",
         tabBench: "Benchmark",
@@ -1198,13 +1294,16 @@
         kpiMinTtft: "Lowest short-context TTFT",
         kpiCount: "Matching records",
         gpuAll: "All cards", gpu1: "1×B65 single", gpu2: "2×B65 dual",
+        modelFilterLabel: "Filter by model", engineFilterLabel: "Filter by engine",
         optAllModels: "All models", optAllEngines: "All engines",
         latestOnly: "Latest best per model + cards",
+        searchInputLabel: "Search model, quantization, or engine",
         searchPlaceholder: "Search model, quantization, engine...",
         barTitle: "Speed comparison (per-model charts)",
         barSub: "One chart per model with its own axis; dark = 2×B65 dual, light = 1×B65 single; hover for quantization and version",
         trendTitle: "Version evolution",
         trendSubDefault: "Track Decode across engine iterations by date",
+        trendModelLabel: "Select model for version evolution trend",
         tableTitle: "Details (click headers to sort)",
         tableSub: "Core 9 columns; all numbers are Tier A self-reference, C1 single request by default",
         exportBtn: "Export filtered JSON",
@@ -1226,6 +1325,12 @@
         kpiCountSub: (d, s) => `2×B65: ${d} · 1×B65: ${s}`,
         noMatchData: "No matching data", noPrefill: "No prefill records", noTtft: "No TTFT records",
         noBarData: "No chart data for the current filter",
+        chartFallbackTitle: "Chart library unavailable",
+        chartFallbackMsg: "Chart.js failed to load (offline or CDN blocked). Graphical charts are unavailable, while KPIs, expandable data tables, the benchmark table, and prompts remain usable.",
+        promptsLoading: "Loading prompt library on demand...",
+        promptsLoadError: "Failed to load prompt library (assets/prompts.js). Please check your connection or local files and retry.",
+        promptsLoadErrorShort: "Failed to load prompts",
+        promptsRetry: "Retry",
         barCount: (n) => `${n} entries`,
         tipDate: "Date", tipEngine: "Engine", tipQuant: "Quantization", tipCtx: "Context",
         trendSub: (m, n) => `${m} · ${n} records (Decode tok/s)`,
@@ -1299,10 +1404,15 @@
       document.querySelectorAll("[data-i18n-aria]").forEach(el => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
       document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
       const rule = document.getElementById("promptRule");
-      if (rule) rule.textContent = LANG === "zh" ? (PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
+      if (rule) {
+        const tierRule = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA && PROMPT_DATA.tier_rule) ? PROMPT_DATA.tier_rule : "";
+        rule.textContent = LANG === "zh" ? tierRule : t("tierRuleEn");
+      }
       updateAll();
-      renderPromptList();
-      if (pState.current) renderPromptDetail();
+      if (promptsLoadState !== "idle") {
+        renderPromptList();
+        if (promptsLoadState === "loaded" && pState.current) renderPromptDetail();
+      }
     }
 
     function initLang() {
@@ -1356,6 +1466,7 @@
       root.setProperty("--dual-bar", p.dualBar);
       root.setProperty("--single-bar", p.singleBar);
       root.setProperty("--accent-soft", p.accentSoft || hexToRgba(p.accent, 0.14));
+      root.setProperty("--focus-ring", p.focusRing);
 
       document.querySelectorAll(".palette-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.id === id);
@@ -1631,6 +1742,16 @@
         return;
       }
 
+      const hasChartJs = typeof Chart !== "undefined";
+      if (!hasChartJs) {
+        const notice = document.createElement("div");
+        notice.className = "chart-fallback";
+        notice.setAttribute("role", "status");
+        const sep = LANG === "zh" ? "：" : ": ";
+        notice.innerHTML = `<strong>${esc(t("chartFallbackTitle"))}${sep}</strong>${esc(t("chartFallbackMsg"))}`;
+        container.appendChild(notice);
+      }
+
       models.forEach(model => {
         const items = groups.get(model).sort((a, b) => b[metricKey] - a[metricKey]);
         const max = Math.max(...items.map(r => r[metricKey]));
@@ -1642,7 +1763,11 @@
         head.innerHTML = `<strong>${esc(model)}</strong><span>${esc(t("barCount", items.length))} · ${min.toFixed(1)}–${max.toFixed(1)} tok/s</span>`;
         const box = document.createElement("div");
         box.className = "model-chart-box";
-        box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
+        if (hasChartJs) {
+          box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
+        } else {
+          box.hidden = true;
+        }
         card.append(head, box);
         container.appendChild(card);
 
@@ -1685,6 +1810,8 @@
           columns: a11yColumns,
           rows: a11yRows
         });
+
+        if (!hasChartJs) return;
 
         barCharts.push(new Chart(canvas, {
           type: "bar",
@@ -1784,7 +1911,28 @@
         rows: trendRows
       });
 
-      if (lineChart) lineChart.destroy();
+      if (lineChart) {
+        lineChart.destroy();
+        lineChart = null;
+      }
+
+      const existingFallback = chartBox.querySelector(".chart-fallback");
+      if (typeof Chart === "undefined") {
+        canvas.hidden = true;
+        chartBox.classList.add("is-fallback");
+        const notice = existingFallback || document.createElement("div");
+        notice.className = "chart-fallback";
+        notice.setAttribute("role", "status");
+        const sep = LANG === "zh" ? "：" : ": ";
+        notice.innerHTML = `<strong>${esc(t("chartFallbackTitle"))}${sep}</strong>${esc(t("chartFallbackMsg"))}`;
+        if (!existingFallback) chartBox.appendChild(notice);
+        return;
+      }
+
+      if (existingFallback) existingFallback.remove();
+      chartBox.classList.remove("is-fallback");
+      canvas.hidden = false;
+
       const ctx = canvas.getContext("2d");
       lineChart = new Chart(ctx, {
         type: "line",
@@ -1913,14 +2061,78 @@
       renderTable();
     }
 
-    initPaletteBar();
-    initFilters();
-    applyPalette(state.paletteId);
-    updateAll();
-
-    // ===== 微缩场景题库 =====
-    const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
+    // ===== 微缩场景题库（按需懒加载 assets/prompts.js） =====
+    let PROMPTS = [];
+    let promptsLoadState = "idle"; // "idle" | "loading" | "loaded" | "error"
+    let promptsLoadPromise = null;
     let pState = { diff: "all", q: "", current: null, activePage: "bench" };
+
+    function syncPromptsFromGlobal() {
+      if (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA && Array.isArray(PROMPT_DATA.prompts)) {
+        PROMPTS = PROMPT_DATA.prompts;
+        promptsLoadState = "loaded";
+        return true;
+      }
+      return false;
+    }
+
+    function updatePromptRule() {
+      const rule = document.getElementById("promptRule");
+      if (!rule) return;
+      const tierRule = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA && PROMPT_DATA.tier_rule) ? PROMPT_DATA.tier_rule : "";
+      rule.textContent = LANG === "zh" ? tierRule : t("tierRuleEn");
+    }
+
+    function ensurePromptsLoaded() {
+      if (promptsLoadState === "loaded" || syncPromptsFromGlobal()) {
+        updatePromptRule();
+        renderPromptList();
+        if (PROMPTS.length && !pState.current) {
+          selectPrompt(PROMPTS[0].no, { copy: false });
+        } else if (pState.current) {
+          renderPromptDetail();
+        }
+        return Promise.resolve(PROMPTS);
+      }
+      if (promptsLoadPromise) return promptsLoadPromise;
+
+      promptsLoadState = "loading";
+      renderPromptList();
+
+      promptsLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "assets/prompts.js";
+        script.onload = () => {
+          if (syncPromptsFromGlobal()) {
+            updatePromptRule();
+            renderPromptList();
+            const filtered = getFilteredPrompts();
+            const target = (filtered.length ? filtered[0] : PROMPTS[0]);
+            if (target && !pState.current) {
+              selectPrompt(target.no, { copy: false });
+            } else {
+              renderPromptDetail();
+            }
+            resolve(PROMPTS);
+          } else {
+            script.remove();
+            promptsLoadPromise = null;
+            promptsLoadState = "error";
+            renderPromptList();
+            reject(new Error("PROMPT_DATA missing after loading assets/prompts.js"));
+          }
+        };
+        script.onerror = () => {
+          script.remove();
+          promptsLoadPromise = null;
+          promptsLoadState = "error";
+          renderPromptList();
+          reject(new Error("Failed to load assets/prompts.js"));
+        };
+        document.head.appendChild(script);
+      });
+      return promptsLoadPromise;
+    }
 
     function promptToast(msg) {
       const t = document.getElementById("promptToast");
@@ -1938,9 +2150,34 @@
     }
 
     function renderPromptList() {
-      const rows = getFilteredPrompts();
       const list = document.getElementById("promptList");
-      document.getElementById("promptCountSub").textContent =
+      const detail = document.getElementById("promptDetail");
+      const countSub = document.getElementById("promptCountSub");
+
+      if (promptsLoadState === "loading") {
+        countSub.textContent = t("promptsLoading");
+        list.innerHTML = `<div class="prompt-status" role="status">${esc(t("promptsLoading"))}</div>`;
+        detail.innerHTML = `<p class="prompt-status" role="status">${esc(t("promptsLoading"))}</p>`;
+        return;
+      }
+
+      if (promptsLoadState === "error") {
+        countSub.textContent = t("promptsLoadErrorShort");
+        list.innerHTML = `<div class="prompt-status" role="alert"><div>${esc(t("promptsLoadError"))}</div><button type="button" class="action-btn" id="retryPromptsBtn">${esc(t("promptsRetry"))}</button></div>`;
+        detail.innerHTML = `<p class="prompt-status" role="alert">${esc(t("promptsLoadError"))}</p>`;
+        const retryBtn = document.getElementById("retryPromptsBtn");
+        if (retryBtn) {
+          retryBtn.addEventListener("click", () => {
+            ensurePromptsLoaded().catch(() => {});
+          });
+        }
+        return;
+      }
+
+      if (promptsLoadState !== "loaded") return;
+
+      const rows = getFilteredPrompts();
+      countSub.textContent =
         t("promptCountSub", rows.length, PROMPTS.length,
           PROMPTS.filter(p=>p.difficulty==="简单").length,
           PROMPTS.filter(p=>p.difficulty==="普通").length,
@@ -2013,14 +2250,14 @@
     }
 
     function initPromptPage() {
-      document.getElementById("promptRule").textContent = PROMPT_DATA.tier_rule || "";
+      updatePromptRule();
       document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
         btn.addEventListener("click", () => {
           document.querySelectorAll("#diffFilter .seg-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           pState.diff = btn.dataset.diff;
           renderPromptList();
-          if (!getFilteredPrompts().some(p => p.no === pState.current)) {
+          if (promptsLoadState === "loaded" && !getFilteredPrompts().some(p => p.no === pState.current)) {
             const first = getFilteredPrompts()[0];
             if (first) selectPrompt(first.no, { copy: false });
           }
@@ -2041,20 +2278,34 @@
           pState.activePage = tab.dataset.page;
           document.getElementById("page-bench").hidden = pState.activePage !== "bench";
           document.getElementById("page-prompts").hidden = pState.activePage !== "prompts";
+          if (pState.activePage === "prompts") {
+            ensurePromptsLoaded().catch(() => {});
+          }
         }));
       document.addEventListener("keydown", e => {
-        if (pState.activePage !== "prompts") return;
+        if (pState.activePage !== "prompts" || promptsLoadState !== "loaded") return;
         if (e.target.tagName === "INPUT") return;
         if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1); }
         if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1); }
         if (e.key.toLowerCase() === "c") { const p = PROMPTS.find(x => x.no === pState.current); if (p) copyPrompt(p); }
       });
-      renderPromptList();
-      if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
     }
-    initPromptPage();
-    initLang();
-    applyLang();
+
+    function bootDashboard() {
+      initPaletteBar();
+      initFilters();
+      applyPalette(state.paletteId);
+      updateAll();
+      initPromptPage();
+      initLang();
+      applyLang();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bootDashboard);
+    } else {
+      bootDashboard();
+    }
   </script>
 </body>
 </html>
