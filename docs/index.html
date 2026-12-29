@@ -1535,7 +1535,22 @@
 
     // ===== 微缩场景题库 =====
     const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
+    const PROMPT_BY_NO = new Map();
+    const PROMPT_DIFF_COUNTS = { "简单": 0, "普通": 0, "困难": 0 };
+    const PROMPT_SEARCH_INDEX = PROMPTS.map(p => {
+      PROMPT_BY_NO.set(p.no, p);
+      if (Object.prototype.hasOwnProperty.call(PROMPT_DIFF_COUNTS, p.difficulty)) {
+        PROMPT_DIFF_COUNTS[p.difficulty]++;
+      }
+      return {
+        prompt: p,
+        titleLower: (p.title || "").toLowerCase(),
+        sourceLower: (p.source || "").toLowerCase(),
+        bodyLower: (p.prompt || "").toLowerCase()
+      };
+    });
     let pState = { diff: "all", q: "", current: null, activePage: "bench" };
+    let promptSearchTimer = null;
     const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 
     function promptToast(msg) {
@@ -1547,20 +1562,50 @@
 
     function getFilteredPrompts() {
       const q = pState.q.trim().toLowerCase();
-      return PROMPTS.filter(p =>
-        (pState.diff === "all" || p.difficulty === pState.diff) &&
-        (!q || p.title.toLowerCase().includes(q) || p.no === q ||
-          (p.source || "").toLowerCase().includes(q) || p.prompt.toLowerCase().includes(q)));
+      const rows = [];
+      for (let i = 0; i < PROMPT_SEARCH_INDEX.length; i++) {
+        const entry = PROMPT_SEARCH_INDEX[i];
+        const p = entry.prompt;
+        if (pState.diff !== "all" && p.difficulty !== pState.diff) continue;
+        if (!q || p.no === q || entry.titleLower.includes(q) || entry.sourceLower.includes(q) || entry.bodyLower.includes(q)) {
+          rows.push(p);
+        }
+      }
+      return rows;
     }
 
-    function renderPromptList() {
-      const rows = getFilteredPrompts();
+    function flushPromptSearch() {
+      if (promptSearchTimer === null) return false;
+      clearTimeout(promptSearchTimer);
+      promptSearchTimer = null;
+      const input = document.getElementById("promptSearch");
+      if (input) pState.q = input.value;
+      return true;
+    }
+
+    function syncActivePromptItem() {
+      const list = document.getElementById("promptList");
+      if (!list) return;
+      const prev = list.querySelector(".prompt-item.active");
+      if (prev && prev.dataset.no === pState.current) return;
+      if (prev) prev.classList.remove("active");
+      const items = list.querySelectorAll(".prompt-item");
+      if (!items.length) return;
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].dataset.no === pState.current) {
+          items[i].classList.add("active");
+          break;
+        }
+      }
+    }
+
+    function renderPromptList(rows = getFilteredPrompts()) {
       const list = document.getElementById("promptList");
       document.getElementById("promptCountSub").textContent =
         t("promptCountSub", rows.length, PROMPTS.length,
-          PROMPTS.filter(p=>p.difficulty==="简单").length,
-          PROMPTS.filter(p=>p.difficulty==="普通").length,
-          PROMPTS.filter(p=>p.difficulty==="困难").length);
+          PROMPT_DIFF_COUNTS["简单"],
+          PROMPT_DIFF_COUNTS["普通"],
+          PROMPT_DIFF_COUNTS["困难"]);
       if (!rows.length) {
         list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">${t("noPrompts")}</div>`;
         return;
@@ -1572,12 +1617,10 @@
           <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
           <span class="sz">${t("charsLabel", p.chars)}</span>
         </button>`).join("");
-      list.querySelectorAll(".prompt-item").forEach(btn =>
-        btn.addEventListener("click", () => selectPrompt(btn.dataset.no, { copy: true })));
     }
 
     function renderPromptDetail() {
-      const p = PROMPTS.find(x => x.no === pState.current);
+      const p = PROMPT_BY_NO.get(pState.current);
       const box = document.getElementById("promptDetail");
       if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">${t("selectPrompt")}</p>`; return; }
       box.innerHTML = `
@@ -1600,11 +1643,12 @@
     }
 
     function selectPrompt(no, { copy = false } = {}) {
-      if (!PROMPTS.some(p => p.no === no)) return;
+      const p = PROMPT_BY_NO.get(no);
+      if (!p) return;
       pState.current = no;
-      renderPromptList();
+      syncActivePromptItem();
       renderPromptDetail();
-      if (copy) copyPrompt(PROMPTS.find(p => p.no === no));
+      if (copy) copyPrompt(p);
     }
 
     function stepPrompt(d) {
@@ -1630,23 +1674,46 @@
 
     function initPromptPage() {
       document.getElementById("promptRule").textContent = PROMPT_DATA.tier_rule || "";
+      document.getElementById("promptList").addEventListener("click", e => {
+        const btn = e.target && e.target.closest ? e.target.closest(".prompt-item") : null;
+        if (!btn || !e.currentTarget.contains(btn)) return;
+        selectPrompt(btn.dataset.no, { copy: true });
+      });
       document.querySelectorAll("#diffFilter .seg-btn").forEach(btn =>
         btn.addEventListener("click", () => {
+          flushPromptSearch();
           document.querySelectorAll("#diffFilter .seg-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           pState.diff = btn.dataset.diff;
-          renderPromptList();
-          if (!getFilteredPrompts().some(p => p.no === pState.current)) {
-            const first = getFilteredPrompts()[0];
+          const rows = getFilteredPrompts();
+          renderPromptList(rows);
+          if (!rows.some(p => p.no === pState.current)) {
+            const first = rows[0];
             if (first) selectPrompt(first.no, { copy: false });
           }
         }));
       document.getElementById("promptSearch").addEventListener("input", e => {
-        pState.q = e.target.value;
-        renderPromptList();
+        const val = e.target.value;
+        if (promptSearchTimer !== null) {
+          clearTimeout(promptSearchTimer);
+          promptSearchTimer = null;
+        }
+        if (val === "") {
+          pState.q = "";
+          renderPromptList();
+          return;
+        }
+        promptSearchTimer = setTimeout(() => {
+          promptSearchTimer = null;
+          pState.q = val;
+          renderPromptList();
+        }, 150);
       });
       document.getElementById("exportPromptsBtn").addEventListener("click", () => {
-        const blob = new Blob([JSON.stringify(getFilteredPrompts(), null, 2)], { type: "application/json" });
+        const hadPending = flushPromptSearch();
+        const rows = getFilteredPrompts();
+        if (hadPending) renderPromptList(rows);
+        const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
         const url = URL.createObjectURL(blob), a = document.createElement("a");
         a.href = url; a.download = "diorama-prompts.json"; a.click(); URL.revokeObjectURL(url);
       });
@@ -1663,7 +1730,7 @@
         if (e.target.tagName === "INPUT") return;
         if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1); }
         if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1); }
-        if (e.key.toLowerCase() === "c") { const p = PROMPTS.find(x => x.no === pState.current); if (p) copyPrompt(p); }
+        if (e.key.toLowerCase() === "c") { const p = PROMPT_BY_NO.get(pState.current); if (p) copyPrompt(p); }
       });
       renderPromptList();
       if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
