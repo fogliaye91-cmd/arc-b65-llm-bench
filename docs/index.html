@@ -1082,7 +1082,7 @@
       return d === "简单" ? "Easy" : d === "普通" ? "Medium" : d === "困难" ? "Hard" : d;
     }
 
-    function applyLang() {
+    function applyLang({ render = true } = {}) {
       document.documentElement.lang = LANG === "zh" ? "zh-CN" : "en";
       document.title = LANG === "zh" ? "arc-b65-llm-bench · 交互式基准测试看板" : "arc-b65-llm-bench · Interactive Benchmark Dashboard";
       document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
@@ -1092,9 +1092,12 @@
       document.querySelectorAll(".lang-btn").forEach(b => b.classList.toggle("active", b.dataset.lang === LANG));
       const rule = document.getElementById("promptRule");
       if (rule) rule.textContent = LANG === "zh" ? (PROMPT_DATA.tier_rule || "") : t("tierRuleEn");
-      updateAll();
-      renderPromptList();
-      if (pState.current) renderPromptDetail();
+      if (render) {
+        updateAll();
+        renderLineChart();
+        renderPromptList();
+        if (pState.current) renderPromptDetail();
+      }
     }
 
     function initLang() {
@@ -1123,12 +1126,13 @@
 
     let barCharts = [];
     let lineChart = null;
+    let searchDebounceTimer = null;
 
     function getActivePalette() {
       return PALETTES.find(p => p.id === state.paletteId) || PALETTES[3];
     }
 
-    function applyPalette(id) {
+    function applyPalette(id, { render = true } = {}) {
       state.paletteId = id;
       localStorage.setItem("b65_palette", id);
       const p = getActivePalette();
@@ -1149,7 +1153,9 @@
       document.querySelectorAll(".palette-btn").forEach(btn => {
         btn.classList.toggle("active", btn.dataset.id === id);
       });
-      renderCharts();
+      if (render) {
+        renderCharts();
+      }
     }
 
     function hexToRgba(hex, alpha) {
@@ -1217,7 +1223,7 @@
           document.querySelectorAll("#metricToggle .seg-btn").forEach(b => b.classList.remove("active"));
           btn.classList.add("active");
           state.metric = btn.dataset.metric;
-          renderCharts();
+          renderBarChart();
         });
       });
 
@@ -1225,7 +1231,14 @@
       engineSelect.addEventListener("change", e => { state.engine = e.target.value; updateAll(); });
       trendSelect.addEventListener("change", e => { state.trendModel = e.target.value; renderLineChart(); });
       document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll(); });
-      document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value.trim().toLowerCase(); updateAll(); });
+      document.getElementById("searchInput").addEventListener("input", e => {
+        state.search = e.target.value.trim().toLowerCase();
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = setTimeout(() => {
+          searchDebounceTimer = null;
+          updateAll();
+        }, 150);
+      });
 
       document.querySelectorAll("thead th[data-sort]").forEach(th => {
         th.addEventListener("click", () => {
@@ -1315,11 +1328,12 @@
       }
     }
 
-    function renderBarChart() {
+    function renderBarChart(filteredRows) {
       const p = getActivePalette();
       const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
       const metricLabel = state.metric === "decode" ? "Decode (tok/s)" : "Prefill (tok/s)";
-      const rows = getFilteredData().filter(r => r[metricKey] !== null);
+      const sourceRows = Array.isArray(filteredRows) ? filteredRows : getFilteredData();
+      const rows = sourceRows.filter(r => r[metricKey] !== null);
       const container = document.getElementById("modelCharts");
 
       barCharts.forEach(c => c.destroy());
@@ -1337,6 +1351,10 @@
         return;
       }
 
+      const fragment = document.createDocumentFragment();
+      const queuedCharts = [];
+      const shortEngine = e => e.replace("intel-arc-inference-server", "intel-arc").replace("xenithium-server", "xenithium");
+
       models.forEach(model => {
         const items = groups.get(model).sort((a, b) => b[metricKey] - a[metricKey]);
         const max = Math.max(...items.map(r => r[metricKey]));
@@ -1349,47 +1367,54 @@
         const box = document.createElement("div");
         box.className = "model-chart-box";
         box.style.height = Math.max(150, Math.min(420, items.length * 28 + 44)) + "px";
+        const canvas = document.createElement("canvas");
+        box.appendChild(canvas);
         card.append(head, box);
-        container.appendChild(card);
+        fragment.appendChild(card);
 
-        const shortEngine = e => e.replace("intel-arc-inference-server", "intel-arc").replace("xenithium-server", "xenithium");
         const labels = items.map(r => `${r.date.slice(5)} · ${r.gpu_count}× · ${shortEngine(r.engine)} · ${trData(r.version.split("(")[0].trim())}`);
         const values = items.map(r => r[metricKey]);
         const colors = items.map(r => r.gpu_count === 2 ? p.dualBar : p.singleBar);
-        const canvas = document.createElement("canvas");
-        box.appendChild(canvas);
 
-        barCharts.push(new Chart(canvas, {
-          type: "bar",
-          data: {
-            labels,
-            datasets: [{ label: metricLabel, data: values, backgroundColor: colors, borderRadius: 4, maxBarThickness: 18 }]
-          },
-          options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  afterLabel: (context) => {
-                    const r = items[context.dataIndex];
-                    return [
-                      `${t("tipDate")}: ${r.date} | ${t("tipEngine")}: ${r.engine} ${trData(r.version)}`,
-                      `${t("tipQuant")}: ${trData(r.quant)}`,
-                      `${t("tipCtx")}: ${trData(r.max_tested_ctx)}`
-                    ];
+        queuedCharts.push({
+          canvas,
+          config: {
+            type: "bar",
+            data: {
+              labels,
+              datasets: [{ label: metricLabel, data: values, backgroundColor: colors, borderRadius: 4, maxBarThickness: 18 }]
+            },
+            options: {
+              indexAxis: "y",
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    afterLabel: (context) => {
+                      const r = items[context.dataIndex];
+                      return [
+                        `${t("tipDate")}: ${r.date} | ${t("tipEngine")}: ${r.engine} ${trData(r.version)}`,
+                        `${t("tipQuant")}: ${trData(r.quant)}`,
+                        `${t("tipCtx")}: ${trData(r.max_tested_ctx)}`
+                      ];
+                    }
                   }
                 }
+              },
+              scales: {
+                x: { grid: { color: hexToRgba(p.textMuted, 0.14) }, ticks: { color: p.textMuted } },
+                y: { grid: { display: false }, ticks: { color: p.textMain, font: { size: 10, weight: "600" }, autoSkip: false } }
               }
-            },
-            scales: {
-              x: { grid: { color: hexToRgba(p.textMuted, 0.14) }, ticks: { color: p.textMuted } },
-              y: { grid: { display: false }, ticks: { color: p.textMain, font: { size: 10, weight: "600" }, autoSkip: false } }
             }
           }
-        }));
+        });
+      });
+
+      container.appendChild(fragment);
+      queuedCharts.forEach(({ canvas, config }) => {
+        barCharts.push(new Chart(canvas, config));
       });
     }
 
@@ -1473,8 +1498,8 @@
       renderLineChart();
     }
 
-    function renderTable() {
-      const rows = getFilteredData();
+    function renderTable(filteredRows) {
+      const rows = [...(Array.isArray(filteredRows) ? filteredRows : getFilteredData())];
       const key = state.sortKey;
       const dir = state.sortDir === "asc" ? 1 : -1;
 
@@ -1522,16 +1547,15 @@
     }
 
     function updateAll() {
+      if (searchDebounceTimer !== null) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+      }
       const rows = getFilteredData();
       updateKPIs(rows);
-      renderCharts();
-      renderTable();
+      renderBarChart(rows);
+      renderTable(rows);
     }
-
-    initPaletteBar();
-    initFilters();
-    applyPalette(state.paletteId);
-    updateAll();
 
     // ===== 微缩场景题库 =====
     const PROMPTS = (typeof PROMPT_DATA !== "undefined" && PROMPT_DATA.prompts) ? PROMPT_DATA.prompts : [];
@@ -1668,9 +1692,14 @@
       renderPromptList();
       if (PROMPTS.length) selectPrompt(PROMPTS[0].no, { copy: false });
     }
+    initPaletteBar();
+    initFilters();
     initPromptPage();
     initLang();
-    applyLang();
+    applyPalette(state.paletteId, { render: false });
+    applyLang({ render: false });
+    updateAll();
+    renderLineChart();
   </script>
 </body>
 </html>
