@@ -895,5 +895,74 @@ class TestRedirectServers(unittest.TestCase):
                     )
 
 
+
+class TestCliCredentialAndCleartextHttpGuard(unittest.TestCase):
+    def test_validate_url_blocks_non_loopback_http_with_key(self):
+        run_bench.validate_url("https://api.example.com/v1", key="secret")
+        run_bench.validate_url("http://127.0.0.1:8000/v1", key="secret")
+        run_bench.validate_url("http://localhost:8000/v1", key="secret")
+        run_bench.validate_url("http://[::1]:8000/v1", key="secret")
+        run_bench.validate_url("http://example.com/v1", key="")
+        run_bench.validate_url("http://example.com/v1", key="secret", allow_insecure_http=True)
+        for bad in ("http://example.com/v1", "http://198.51.100.10:8000/v1", "http://[::2]:8000/v1"):
+            with self.assertRaises(ValueError):
+                run_bench.validate_url(bad, key="secret")
+
+    def test_http_helpers_block_non_loopback_http_before_open(self):
+        with mock.patch.object(run_bench._OPENER, "open") as mock_open:
+            with self.assertRaises(ValueError):
+                run_bench.http_json("http://example.com/v1/chat/completions", {"model": "m"}, "secret")
+            with self.assertRaises(ValueError):
+                run_bench.stream_chat("http://example.com/v1/chat/completions", {"model": "m"}, "secret")
+            mock_open.assert_not_called()
+
+    def test_cli_rejects_api_key_flag_and_accepts_api_key_file(self):
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "out"
+            key_file = Path(td) / "api.key"
+            key_file.write_text("file-secret-123\n", encoding="utf-8")
+            seen_auth = []
+
+            def _handler(req_num, path, body):
+                return 200, "application/json", json.dumps(
+                    {"choices": [{"message": {"content": "42"}}]}
+                ).encode("utf-8")
+
+            with _MockServer(_handler) as srv:
+                # Reject --api-key (allow_abbrev=False prevents matching --api-key-file)
+                proc_bad = subprocess.run(
+                    [sys.executable, str(ROOT / "harness" / "run_bench.py"),
+                     "--url", srv.url, "--model", "m", "--suite", "quality",
+                     "--api-key", "leaked", "--out", str(out_dir)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(proc_bad.returncode, 0)
+                self.assertIn("unrecognized arguments: --api-key", proc_bad.stderr)
+                self.assertEqual(len(srv.requests), 0)
+
+                # Reject non-loopback http:// with BENCH_API_KEY unless --allow-insecure-http
+                env = os.environ.copy()
+                env["BENCH_API_KEY"] = "env-secret"
+                proc_http = subprocess.run(
+                    [sys.executable, str(ROOT / "harness" / "run_bench.py"),
+                     "--url", "http://example.com/v1", "--model", "m", "--suite", "quality",
+                     "--out", str(out_dir)],
+                    env=env, capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(proc_http.returncode, 0)
+                self.assertIn("cleartext http://", proc_http.stderr)
+
+                # Missing --api-key-file fails cleanly
+                proc_miss = subprocess.run(
+                    [sys.executable, str(ROOT / "harness" / "run_bench.py"),
+                     "--url", srv.url, "--model", "m", "--suite", "quality",
+                     "--api-key-file", str(Path(td) / "missing.key"), "--out", str(out_dir)],
+                    capture_output=True, text=True, check=False,
+                )
+                self.assertNotEqual(proc_miss.returncode, 0)
+                self.assertIn("failed to read --api-key-file", proc_miss.stderr)
+                self.assertEqual(len(srv.requests), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

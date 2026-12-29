@@ -23,7 +23,7 @@ Examples
   python3 harness/run_bench.py --model my-model --suite parity --parity-items 20 \
       --parity-label drafter-on --out runs/x
 
-Endpoint / key come from --url / --api-key or env BENCH_URL / BENCH_API_KEY.
+Endpoint comes from --url or env BENCH_URL; key comes from --api-key-file or env BENCH_API_KEY.
 Results are merged into <out>/results.json (canonical source of truth).
 """
 import argparse
@@ -137,18 +137,25 @@ def save_checkpoint(path, out, suite_name, cur):
 
 _ALLOWED_SCHEMES = ("http", "https")
 _SENSITIVE_HEADERS = frozenset({"authorization", "proxy-authorization"})
+LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
-def validate_url(url):
-    """Validate that url uses http or https with a non-empty hostname and valid port."""
+def validate_url(url, key="", allow_insecure_http=False):
+    """Validate endpoint URL scheme/host/port and guard cleartext HTTP with credentials."""
     parsed = urllib.parse.urlparse(url)
-    scheme = parsed.scheme.lower()
+    scheme = (parsed.scheme or "").lower()
     if scheme not in _ALLOWED_SCHEMES:
         raise ValueError(
             f"unsupported URL scheme {parsed.scheme!r}; only http and https are allowed"
         )
-    if not parsed.hostname:
+    host = (parsed.hostname or "").lower()
+    if not host:
         raise ValueError(f"URL is missing a hostname: {url!r}")
     _ = parsed.port  # raises ValueError on invalid port numbers
+    if key and scheme == "http" and host not in LOOPBACK_HOSTS and not allow_insecure_http:
+        raise ValueError(
+            f"Refusing to send API key over cleartext http:// to non-loopback host {host!r}; "
+            "use https:// or pass --allow-insecure-http to override"
+        )
     return parsed
 
 def _url_origin(url):
@@ -194,8 +201,8 @@ def _headers(key):
         h["Authorization"] = f"Bearer {key}"
     return h
 
-def _open_json_request(url, body, key, timeout=1800):
-    validate_url(url)
+def _open_json_request(url, body, key, timeout=1800, allow_insecure_http=False):
+    validate_url(url, key=key, allow_insecure_http=allow_insecure_http)
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=_headers(key))
     return _OPENER.open(req, timeout=timeout)
 
@@ -230,16 +237,21 @@ def _run_with_retries(fn, retries=2, retry_backoff=1.0):
             time.sleep(delay)
 
 
-def http_json(url, body, key, timeout=1800, retries=2, retry_backoff=1.0):
+def http_json(url, body, key, timeout=1800, retries=2, retry_backoff=1.0,
+              allow_insecure_http=False):
+    validate_url(url, key=key, allow_insecure_http=allow_insecure_http)
     def _once():
-        with _open_json_request(url, body, key, timeout=timeout) as r:
+        with _open_json_request(url, body, key, timeout=timeout,
+                                allow_insecure_http=allow_insecure_http) as r:
             return json.load(r)
 
     return _run_with_retries(_once, retries=retries, retry_backoff=retry_backoff)
 
 
-def stream_chat(url, body, key, timeout=1800, retries=2, retry_backoff=1.0):
+def stream_chat(url, body, key, timeout=1800, retries=2, retry_backoff=1.0,
+                allow_insecure_http=False):
     """Streaming chat; returns timings + usage. First token = first non-empty delta."""
+    validate_url(url, key=key, allow_insecure_http=allow_insecure_http)
     body = dict(body)
     body["stream"] = True
     body.setdefault("stream_options", {"include_usage": True})
@@ -249,7 +261,8 @@ def stream_chat(url, body, key, timeout=1800, retries=2, retry_backoff=1.0):
         usage = None
         finish = None
         parts = []
-        with _open_json_request(url, body, key, timeout=timeout) as r:
+        with _open_json_request(url, body, key, timeout=timeout,
+                                allow_insecure_http=allow_insecure_http) as r:
             for raw in r:
                 line = raw.decode("utf-8", "replace").strip()
                 if not line.startswith("data:"):
@@ -399,7 +412,7 @@ def tier_cells(tier, corpus_dir):
 # ---------------------------------------------------------------- speed
 
 def run_cell(name, prompt, max_tokens, n, key, url, model, expect_exact=None,
-             retries=2, retry_backoff=1.0):
+             retries=2, retry_backoff=1.0, allow_insecure_http=False):
     """1 warmup + n measured. expect_exact: runs whose completion_tokens differ are
     marked short=True and excluded from the median (standard §3.1)."""
     rows = []
@@ -410,7 +423,8 @@ def run_cell(name, prompt, max_tokens, n, key, url, model, expect_exact=None,
                 "max_tokens": max_tokens}
         try:
             row = timings(stream_chat(url + "/chat/completions", body, key,
-                                      retries=retries, retry_backoff=retry_backoff))
+                                      retries=retries, retry_backoff=retry_backoff,
+                                      allow_insecure_http=allow_insecure_http))
         except REQUEST_ERRORS as e:
             err = f"{type(e).__name__}: {e}"
             if i == 0:
@@ -499,7 +513,8 @@ def suite_sanity(args, key, out):
             detail = ""
             try:
                 r = http_json(args.url + "/chat/completions", body, key,
-                              retries=retries, retry_backoff=retry_backoff)
+                              retries=retries, retry_backoff=retry_backoff,
+                              allow_insecure_http=getattr(args, "allow_insecure_http", False))
                 msg = r["choices"][0]["message"]
             except REQUEST_ERRORS as e:
                 ok, detail = False, f"{type(e).__name__}: {e}"
@@ -555,7 +570,8 @@ def suite_quality(args, key, out):
                     "temperature": 0, "max_tokens": 512}
             try:
                 r = http_json(args.url + "/chat/completions", body, key,
-                              retries=retries, retry_backoff=retry_backoff)
+                              retries=retries, retry_backoff=retry_backoff,
+                              allow_insecure_http=getattr(args, "allow_insecure_http", False))
                 text = r["choices"][0]["message"]["content"] or ""
             except REQUEST_ERRORS as e:
                 err = f"{type(e).__name__}: {e}"
@@ -596,7 +612,8 @@ def suite_parity(args, key, out):
                     "temperature": 0, "max_tokens": 256}
             try:
                 r = http_json(args.url + "/chat/completions", body, key,
-                              retries=retries, retry_backoff=retry_backoff)
+                              retries=retries, retry_backoff=retry_backoff,
+                              allow_insecure_http=getattr(args, "allow_insecure_http", False))
                 text = r["choices"][0]["message"]["content"] or ""
             except REQUEST_ERRORS as e:
                 err = f"{type(e).__name__}: {e}"
@@ -619,10 +636,13 @@ def suite_parity(args, key, out):
 # ---------------------------------------------------------------- main
 
 def main(argv=None):
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(allow_abbrev=False)
     ap.add_argument("--url", default=os.environ.get("BENCH_URL", "http://127.0.0.1:8000/v1"))
     ap.add_argument("--model", required=True)
-    ap.add_argument("--api-key", default=os.environ.get("BENCH_API_KEY", ""))
+    ap.add_argument("--api-key-file", type=Path, default=None,
+                    help="Path to a file containing the API key (otherwise reads BENCH_API_KEY)")
+    ap.add_argument("--allow-insecure-http", action="store_true",
+                    help="Allow sending API key over cleartext http:// to non-loopback hosts")
     ap.add_argument("--suite", choices=["speed", "sanity", "quality", "parity"],
                     default="speed")
     ap.add_argument("--tier", choices=["A", "B", "C"], default="A")
@@ -635,8 +655,15 @@ def main(argv=None):
     ap.add_argument("--retry-backoff", type=float, default=1.0)
     ap.add_argument("--out", type=Path, required=True)
     args = ap.parse_args(argv)
+    if args.api_key_file is not None:
+        try:
+            key = args.api_key_file.read_text(encoding="utf-8").strip()
+        except OSError as e:
+            ap.error(f"failed to read --api-key-file {args.api_key_file}: {e}")
+    else:
+        key = os.environ.get("BENCH_API_KEY", "").strip()
     try:
-        validate_url(args.url)
+        validate_url(args.url, key=key, allow_insecure_http=args.allow_insecure_http)
     except ValueError as exc:
         ap.error(f"invalid --url: {exc}")
 
@@ -646,7 +673,6 @@ def main(argv=None):
     if args.retry_backoff < 0:
         print(f"error: --retry-backoff must be >= 0 (got {args.retry_backoff})", file=sys.stderr)
         return 1
-    key = args.api_key
     path = args.out / "results.json"
 
     try:
@@ -682,6 +708,7 @@ def main(argv=None):
                     name, prompt, mt, args.n, key, args.url, args.model,
                     expect_exact=exact, retries=args.retries,
                     retry_backoff=args.retry_backoff,
+                    allow_insecure_http=args.allow_insecure_http,
                 )
                 cur["cells"][name] = cell
                 if cell.get("n_error") or cell.get("warmup_error"):
