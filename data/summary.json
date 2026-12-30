@@ -1,7 +1,39 @@
 {
   "schema_version": 1,
-  "updated_at": "2026-12-27",
+  "updated_at": "2026-12-30",
   "zh": [
+    {
+      "date": "2026-12-30",
+      "model": "qwen4-35b-a3b",
+      "tag": "★",
+      "quant": "W4A16 (AutoRound int4 g128, KV int8-v4)",
+      "gpu_count": 2,
+      "engine": "Arco",
+      "version": "59612c5 (TP2, DFlash2, 16 slots, W4A8+XMX QSA)",
+      "decode_tps": 478.57,
+      "prefill_tps": 10798.06,
+      "prefill_ctx": 18929,
+      "max_tested_ctx": "262K / 92K 实测 (4.19M KV pool)",
+      "ttft_short_ms": 32,
+      "ttft_detail": "0.032s(76) / 1.75s(19K) / 8.64s(92K)",
+      "notes": "bench 测速（Tier A 4 格，reasoning 格 post-first，峰值 522.06；code 303.96；19K prefill 10798.06 / 92K prefill 10597.17；加载 11.2s；status partial，parity unmeasured）"
+    },
+    {
+      "date": "2026-12-30",
+      "model": "qwen4-35b-a3b",
+      "tag": "★",
+      "quant": "W4A16 (AutoRound int4 g64, KV bf16)",
+      "gpu_count": 2,
+      "engine": "intel-arc-inference-server",
+      "version": "v2.0.0 (TP2, DFlash2 bf16→int8, prefix-cache-gb 8)",
+      "decode_tps": 414.38,
+      "prefill_tps": 11064.94,
+      "prefill_ctx": 18931,
+      "max_tested_ctx": "1M / 92K 实测",
+      "ttft_short_ms": 117,
+      "ttft_detail": "0.117s(76) / 1.71s(19K) / 9.17s(92K)",
+      "notes": "bench 测速（Tier A 4 格，reasoning 格 post-first；code 233.65；19K prefill 11064.94 / 92K prefill 9983.54；l0 bf16 默认 prefill，未开 l0-int8；status partial，parity unmeasured）"
+    },
     {
       "date": "2026-12-27",
       "model": "qwen4-35b-a3b",
@@ -1028,6 +1060,38 @@
     }
   ],
   "en": [
+    {
+      "date": "2026-12-30",
+      "model": "qwen4-35b-a3b",
+      "tag": "★",
+      "quant": "W4A16 (AutoRound int4 g128, KV int8-v4)",
+      "gpu_count": 2,
+      "engine": "Arco",
+      "version": "59612c5 (TP2, DFlash2, 16 slots, W4A8+XMX QSA)",
+      "decode_tps": 478.57,
+      "prefill_tps": 10798.06,
+      "prefill_ctx": 18929,
+      "max_tested_ctx": "262K / 92K tested (4.19M KV pool)",
+      "ttft_short_ms": 32,
+      "ttft_detail": "0.032s(76) / 1.75s(19K) / 8.64s(92K)",
+      "notes": "bench (Tier A 4 cells, reasoning cell post-first, peak 522.06; code 303.96; 19K prefill 10798.06 / 92K prefill 10597.17; 11.2s load; status partial, parity unmeasured)"
+    },
+    {
+      "date": "2026-12-30",
+      "model": "qwen4-35b-a3b",
+      "tag": "★",
+      "quant": "W4A16 (AutoRound int4 g64, KV bf16)",
+      "gpu_count": 2,
+      "engine": "intel-arc-inference-server",
+      "version": "v2.0.0 (TP2, DFlash2 bf16→int8, prefix-cache-gb 8)",
+      "decode_tps": 414.38,
+      "prefill_tps": 11064.94,
+      "prefill_ctx": 18931,
+      "max_tested_ctx": "1M / 92K tested",
+      "ttft_short_ms": 117,
+      "ttft_detail": "0.117s(76) / 1.71s(19K) / 9.17s(92K)",
+      "notes": "bench (Tier A 4 cells, reasoning cell post-first; code 233.65; 19K prefill 11064.94 / 92K prefill 9983.54; default l0 bf16 prefill without l0-int8; status partial, parity unmeasured)"
+    },
     {
       "date": "2026-12-27",
       "model": "qwen4-35b-a3b",

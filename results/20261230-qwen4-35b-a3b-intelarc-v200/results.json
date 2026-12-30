@@ -1,0 +1,242 @@
+{
+ "schema": 1,
+ "tool": "arc-b65-llm-bench/run_bench.py",
+ "protocol": "xenithium-standard-v1",
+ "model": "qwen4-35b-a3b-w4a16-int4-g64",
+ "sampling": "server default",
+ "timing_source": "client monotonic, streaming SSE, usage from include_usage",
+ "suites": {
+  "speed": {
+   "suite": "speed",
+   "tier": "A",
+   "n": 3,
+   "cache_state": "cold per measured run (unique entropy prefix)",
+   "cells": {
+    "p0_code_g1024": {
+     "cell": "p0_code_g1024",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 0.0359,
+      "e2e_s": 4.4142,
+      "post_first_rate": 233.65,
+      "cold_input_rate": 1424.5,
+      "tpot_s": 0.0043,
+      "prompt_tokens": 51,
+      "completion_tokens": 1024
+     },
+     "runs": [
+      {
+       "ttft_s": 0.0359,
+       "e2e_s": 4.4142,
+       "prompt_tokens": 52,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 233.65,
+       "tpot_s": 0.00428,
+       "cold_input_rate": 1448.47,
+       "sha256": "fd986dd7ee13a50e",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0351,
+       "e2e_s": 3.6263,
+       "prompt_tokens": 50,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 284.86,
+       "tpot_s": 0.00351,
+       "cold_input_rate": 1424.5,
+       "sha256": "c20c21d1ada436c8",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0361,
+       "e2e_s": 4.5536,
+       "prompt_tokens": 51,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "post_first_rate": 226.45,
+       "tpot_s": 0.00442,
+       "cold_input_rate": 1412.74,
+       "sha256": "09d043803dfac751",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p0_reasoning_g1024": {
+     "cell": "p0_reasoning_g1024",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 0.1169,
+      "e2e_s": 1.7965,
+      "post_first_rate": 414.38,
+      "cold_input_rate": 650.13,
+      "tpot_s": 0.0024,
+      "prompt_tokens": 76,
+      "completion_tokens": 697
+     },
+     "runs": [
+      {
+       "ttft_s": 0.1169,
+       "e2e_s": 1.7965,
+       "prompt_tokens": 76,
+       "completion_tokens": 697,
+       "finish_reason": "stop",
+       "post_first_rate": 414.38,
+       "tpot_s": 0.00241,
+       "cold_input_rate": 650.13,
+       "sha256": "4452d2073e9bfdb1",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 0.1268,
+       "e2e_s": 2.1592,
+       "prompt_tokens": 77,
+       "completion_tokens": 805,
+       "finish_reason": "stop",
+       "post_first_rate": 395.61,
+       "tpot_s": 0.00253,
+       "cold_input_rate": 607.26,
+       "sha256": "8ebdb5e2cf42053b",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0448,
+       "e2e_s": 1.6612,
+       "prompt_tokens": 74,
+       "completion_tokens": 694,
+       "finish_reason": "stop",
+       "post_first_rate": 428.73,
+       "tpot_s": 0.00233,
+       "cold_input_rate": 1651.79,
+       "sha256": "58dc877b055aade6",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p27000_summarize_g512": {
+     "cell": "p27000_summarize_g512",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 1.7109,
+      "e2e_s": 3.7831,
+      "post_first_rate": 246.6,
+      "cold_input_rate": 11064.94,
+      "tpot_s": 0.0041,
+      "prompt_tokens": 18931,
+      "completion_tokens": 512
+     },
+     "runs": [
+      {
+       "ttft_s": 1.7109,
+       "e2e_s": 3.7831,
+       "prompt_tokens": 18931,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 246.6,
+       "tpot_s": 0.00406,
+       "cold_input_rate": 11064.94,
+       "sha256": "fe13b58b663829ac",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 1.7075,
+       "e2e_s": 3.716,
+       "prompt_tokens": 18931,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 254.42,
+       "tpot_s": 0.00393,
+       "cold_input_rate": 11086.97,
+       "sha256": "10013eeed2f36989",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 1.7123,
+       "e2e_s": 3.82,
+       "prompt_tokens": 18929,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 242.43,
+       "tpot_s": 0.00412,
+       "cold_input_rate": 11054.72,
+       "sha256": "7daa79a353b215cf",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p131071_summarize_g512": {
+     "cell": "p131071_summarize_g512",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 9.1716,
+      "e2e_s": 11.4429,
+      "post_first_rate": 224.68,
+      "cold_input_rate": 9983.54,
+      "tpot_s": 0.0044,
+      "prompt_tokens": 91566,
+      "completion_tokens": 512
+     },
+     "runs": [
+      {
+       "ttft_s": 9.1685,
+       "e2e_s": 11.4429,
+       "prompt_tokens": 91567,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 224.68,
+       "tpot_s": 0.00445,
+       "cold_input_rate": 9987.13,
+       "sha256": "18829c7031cb633f",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 9.1716,
+       "e2e_s": 11.478,
+       "prompt_tokens": 91565,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 221.56,
+       "tpot_s": 0.00451,
+       "cold_input_rate": 9983.54,
+       "sha256": "738138437a5e0e4d",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 9.1782,
+       "e2e_s": 11.426,
+       "prompt_tokens": 91566,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "post_first_rate": 227.33,
+       "tpot_s": 0.0044,
+       "cold_input_rate": 9976.47,
+       "sha256": "72f4c8759eecf3e1",
+       "run": 3,
+       "short": false
+      }
+     ]
+    }
+   }
+  }
+ }
+}

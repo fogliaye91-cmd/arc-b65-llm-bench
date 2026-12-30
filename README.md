@@ -15,14 +15,14 @@ Local LLM inference benchmark records on a dual Intel Arc Pro B65 workstation: t
 | Host | AMD EPYC 7302 16-Core / 123.5 GiB RAM |
 | Default topology | TP2 (two-card tensor parallel) |
 
-## Current Best per Model (as of 2026-12-27)
+## Current Best per Model (as of 2026-12-30)
 
 One row per model: the highest `decode_tps` among dual-card (`gpu_count == 2`) entries in [`data/summary.json`](data/summary.json), the single source of truth. All figures are Tier A self-reference, C1 single request, client monotonic clock, post-first tokSOut.
 
 | Model | Quantization | Engine & Version | Decode (tok/s) | Prefill (tok/s) | Date |
 |---|---|---|---:|---:|---|
 | **qwen4-35b-uncensored** | W4A16 | xenithium-server `v0.1.0` | **480.8** | 6823 `@18.9K` | 2026-12-10 |
-| **qwen4-35b-a3b** | W4A16 | xenithium-server (version not captured) | **461.0** | 8040 `@41.4K` | 2026-12-07 |
+| **qwen4-35b-a3b** | W4A16 (AutoRound int4 g128, KV int8-v4) | Arco `59612c5` (TP2, DFlash2, 16 slots, W4A8+XMX QSA) | **478.57** | 10798.06 `@18.9K` | 2026-12-30 |
 | **qwen4-35b-a3b-exl3-4.17** | EXL3 4.17bpw | xe-serve `v0.15.0-opt` | 264.5 | — | 2026-12-16 |
 | **qwen38-flash-next** | int3 experts + int4 g64 (KV bf16) | intel-arc-inference-server `v1.13.0` (TP2, DFlash2, vision) | 249.19 | 3828.76 `@19.0K` | 2026-12-23 |
 | **muse-glimmer-1.5-30b** | W4-g32 + QAT g256 (KV int4) | B-Line `v1.5.1` (TP2, DBlaze-P7) | 229.6 | 3175 `@18.4K` | 2026-12-24 |
@@ -33,16 +33,16 @@ One row per model: the highest `decode_tps` among dual-card (`gpu_count == 2`) e
 | **hy4.1-flash** | IQ2_XXS gu / IQ2_S+IQ2_XXS dn (KV int4) | B-Line `v1.5.10` (TP2, DBlaze-V3 cut=0.05, GPU vision, 4 slots) | 134.73 | 1405.73 `@18.6K` | 2026-12-27 |
 | **deepseek-v4.1-flash-1214** | EXL3 2.25bpw (Engram FP8) | xe-serve `v0.16.0` | 33.94 | 1373 `@89.8K` | 2026-12-17 |
 
-Notes: `Prefill` shows tok/s `@` prompt tokens; `—` = not measured. `nemochonk-mistral (agent)` is a simulated serial agent workload, not a standard Tier A cell. The `qwen4-35b-a3b` 461.0 row is an older round whose server version was not captured; the latest versioned result is B-Line `v1.5.10` (DBlaze-V4 drafter) at 417.67 tok/s (2026-12-27). Best 1×B65 references: qwen4-35b-a3b 369.3 (xenithium-server `v0.2.0`), qwen4-35b-uncensored 349.1 (xenithium `v0.2.0`), qwen4-35b-a3b-exl3-4.17 214.01 (xe-serve `v0.19.0`), muse-glimmer-1.5-30b 113.85 (xe-serve `v0.19.0`).
+Notes: `Prefill` shows tok/s `@` prompt tokens; `—` = not measured. `nemochonk-mistral (agent)` is a simulated serial agent workload, not a standard Tier A cell. Latest `qwen4-35b-a3b` additions (2026-12-30): Arco `59612c5` at **478.57** tok/s (`code` 303.96, `19K` prefill 10798.06, `92K` prefill 10597.17) and `intel-arc-inference-server` `v2.0.0` at 414.38 tok/s (`code` 233.65, `19K` prefill 11064.94, `92K` prefill 9983.54, default `l0` bf16 prefill); previous versioned result was B-Line `v1.5.10` (DBlaze-V4) at 417.67 tok/s (2026-12-27). Best 1×B65 references: qwen4-35b-a3b 369.3 (xenithium-server `v0.2.0`), qwen4-35b-uncensored 349.1 (xenithium `v0.2.0`), qwen4-35b-a3b-exl3-4.17 214.01 (xe-serve `v0.19.0`), muse-glimmer-1.5-30b 113.85 (xe-serve `v0.19.0`).
 
-For the full 64-entry history and interactive filtering, open the [Live Dashboard](https://fogliaye91-cmd.github.io/arc-b65-llm-bench/) or read [`data/summary.json`](data/summary.json).
+For the full 66-entry history and interactive filtering, open the [Live Dashboard](https://fogliaye91-cmd.github.io/arc-b65-llm-bench/) or read [`data/summary.json`](data/summary.json).
 
 ## Repository Layout
 
 ```
 arc-b65-llm-bench/
 ├── data/
-│   ├── summary.json       # single source of truth (64 entries, updated_at 2026-12-27)
+│   ├── summary.json       # single source of truth (66 entries, updated_at 2026-12-30)
 │   └── README.md          # update workflow for summary.json
 ├── docs/
 │   ├── index.html         # GitHub Pages dashboard entry
