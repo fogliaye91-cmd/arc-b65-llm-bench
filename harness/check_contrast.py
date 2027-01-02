@@ -40,11 +40,13 @@ ROOT_TO_PALETTE_KEYS = {
     "--text-main": "textMain",
     "--text-muted": "textMuted",
     "--border": "border",
+    "--control-border": "controlBorder",
     "--dual-bar": "dualBar",
     "--single-bar": "singleBar",
 }
 
-REQUIRED_PALETTE_KEYS = tuple(ROOT_TO_PALETTE_KEYS.values()) + ("id", "name")
+REQUIRED_PALETTE_KEYS = tuple(ROOT_TO_PALETTE_KEYS.values()) + ("id", "name", "colorScheme")
+VALID_COLOR_SCHEMES = ("light", "dark")
 
 
 def parse_hex(color: str) -> tuple[float, float, float]:
@@ -174,6 +176,14 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
     if missing:
         return ([f"Palette {pid}: missing required key(s): {', '.join(missing)}"], 0.0, 0.0)
 
+    color_scheme = palette["colorScheme"]
+    if color_scheme not in VALID_COLOR_SCHEMES:
+        return (
+            [f"Palette {pid}: invalid colorScheme={color_scheme!r} (expected one of {', '.join(VALID_COLOR_SCHEMES)})"],
+            0.0,
+            0.0,
+        )
+
     primary = parse_hex(palette["primary"])
     secondary = parse_hex(palette["secondary"])
     secondary_text = parse_hex(palette["secondaryText"])
@@ -184,6 +194,7 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
     bg_subtle = parse_hex(palette["bgSubtle"])
     text_main = parse_hex(palette["textMain"])
     text_muted = parse_hex(palette["textMuted"])
+    control_border = parse_hex(palette["controlBorder"])
     dual_bar = parse_hex(palette["dualBar"])
     single_bar = parse_hex(palette["singleBar"])
 
@@ -201,6 +212,8 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
         ("textMuted on bgPage (tabs/footer)", text_muted, bg_page, NORMAL_TEXT_MIN, "normal-text"),
         ("textMuted on bgSurface", text_muted, bg_surface, NORMAL_TEXT_MIN, "normal-text"),
         ("textMuted on bgSubtle", text_muted, bg_subtle, NORMAL_TEXT_MIN, "normal-text"),
+        ("placeholder (textMuted) on bgSurface", text_muted, bg_surface, NORMAL_TEXT_MIN, "normal-text"),
+        ("placeholder (textMuted) on bgSubtle", text_muted, bg_subtle, NORMAL_TEXT_MIN, "normal-text"),
         ("secondaryText on primary (h1/badge-single)", secondary_text, primary, NORMAL_TEXT_MIN, "normal-text"),
         ("secondaryText on bgPage (active tab)", secondary_text, bg_page, NORMAL_TEXT_MIN, "normal-text"),
         ("secondaryText on bgSurface (titles/buttons)", secondary_text, bg_surface, NORMAL_TEXT_MIN, "normal-text"),
@@ -223,6 +236,8 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
         ("secondary on bgSubtle (active seg-btn/focus border)", secondary, bg_subtle, NON_TEXT_MIN, "non-text"),
         ("secondaryText on bgPage (active tab border)", secondary_text, bg_page, NON_TEXT_MIN, "non-text"),
         ("secondaryText on bgSurface (action-btn border)", secondary_text, bg_surface, NON_TEXT_MIN, "non-text"),
+        ("controlBorder on bgSurface (interactive controls)", control_border, bg_surface, NON_TEXT_MIN, "non-text"),
+        ("controlBorder on bgSubtle (interactive controls)", control_border, bg_subtle, NON_TEXT_MIN, "non-text"),
     ]
 
     failures: list[str] = []
