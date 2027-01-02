@@ -1907,10 +1907,14 @@
       return v !== undefined ? v : key;
     }
 
+    const trDataCache = new Map();
+
     function trData(s) {
       if (LANG !== "en" || typeof s !== "string") return s;
+      if (trDataCache.has(s)) return trDataCache.get(s);
       let r = s;
       for (const pair of DATA_EN) r = r.replaceAll(pair[0], pair[1]);
+      trDataCache.set(s, r);
       return r;
     }
 
