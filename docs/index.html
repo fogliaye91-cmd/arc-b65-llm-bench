@@ -1627,13 +1627,14 @@
         </div>
       </section>
       <div class="footer-note">
-        <span data-i18n-html="promptsFoot1">提示：点击提示词或「复制」按钮复制；焦点在左侧列表内时可用 <code>↑</code>/<code>↓</code> 切换。</span>
+        <span data-i18n-html="promptsFoot1">提示：点击提示词或「复制」按钮复制；焦点在左侧列表内时可用 <code>↑</code>/<code>↓</code>/<code>Home</code>/<code>End</code> 切换。</span>
         <span data-i18n-html="promptsFoot2">数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段</span>
       </div>
     </div>
     </main>
   </div>
 
+  <div class="sr-only" id="filterStatusAnnouncer" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="prompt-toast" id="promptToast" role="status" aria-live="polite"></div>
 
   <script>
@@ -1731,8 +1732,14 @@
         promptDetailTitle: "提示词明细",
         exportPromptsBtn: "导出当前筛选 JSON",
         promptListAria: "提示词列表",
-        promptsFoot1: "提示：点击提示词或「复制」按钮复制；焦点在左侧列表内时可用 <code>↑</code>/<code>↓</code> 切换。",
+        promptsFoot1: "提示：点击提示词或「复制」按钮复制；焦点在左侧列表内时可用 <code>↑</code>/<code>↓</code>/<code>Home</code>/<code>End</code> 切换。",
         promptsFoot2: "数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段",
+        statusBenchFiltered: (n, total, d, s) => n
+          ? `已筛选出 ${n} / ${total} 条基准记录（2×B65: ${d} 条，1×B65: ${s} 条）`
+          : `没有匹配的基准记录（共 ${total} 条）`,
+        statusPromptsFiltered: (n, total) => n
+          ? `已筛选出 ${n} / ${total} 条提示词`
+          : `没有匹配的提示词（共 ${total} 条）`,
         kpiCountSub: (d, s) => `2×B65: ${d} 条 · 1×B65: ${s} 条`,
         noMatchData: "无匹配数据", noPrefill: "无 prefill 记录", noTtft: "无 TTFT 记录",
         noBarData: "当前筛选没有匹配的柱状图数据",
@@ -1834,8 +1841,14 @@
         promptDetailTitle: "Prompt details",
         exportPromptsBtn: "Export filtered JSON",
         promptListAria: "Prompt list",
-        promptsFoot1: "Tip: click a prompt or the Copy button to copy; ↑/↓ navigate inside the prompt list.",
+        promptsFoot1: "Tip: click a prompt or the Copy button to copy; use <code>↑</code>/<code>↓</code>/<code>Home</code>/<code>End</code> inside the prompt list.",
         promptsFoot2: "Data: <code>prompts/diorama-100.json</code> · no model-brand fields",
+        statusBenchFiltered: (n, total, d, s) => n
+          ? `Showing ${n} of ${total} benchmark records (2×B65: ${d}, 1×B65: ${s})`
+          : `No matching benchmark records out of ${total}`,
+        statusPromptsFiltered: (n, total) => n
+          ? `Showing ${n} of ${total} prompts`
+          : `No matching prompts out of ${total}`,
         tierRuleEn: "Difficulty rule: Easy ≤350 chars and ≤5 paragraphs · Medium otherwise · Hard ≥1200 chars or ≥20 paragraphs (Easy 40 / Medium 37 / Hard 25)",
         kpiCountSub: (d, s) => `2×B65: ${d} · 1×B65: ${s}`,
         noMatchData: "No matching data", noPrefill: "No prefill records", noTtft: "No TTFT records",
@@ -2018,7 +2031,7 @@
       }
       if (promptsLoadState !== "idle") {
         renderPromptList();
-        if (promptsLoadState === "loaded" && pState.current) renderPromptDetail();
+        if (promptsLoadState === "loaded") renderPromptDetail();
       }
     }
 
@@ -2153,7 +2166,7 @@
         onSelect: btn => {
           state.gpu = btn.dataset.gpu;
           syncToggleGroup(document.getElementById("gpuFilter"), b => b.dataset.gpu === state.gpu);
-          updateAll();
+          updateAll({ announce: true });
         }
       });
 
@@ -2166,15 +2179,15 @@
         }
       });
 
-      modelSelect.addEventListener("change", e => { state.model = e.target.value; updateAll(); });
-      engineSelect.addEventListener("change", e => { state.engine = e.target.value; updateAll(); });
+      modelSelect.addEventListener("change", e => { state.model = e.target.value; updateAll({ announce: true }); });
+      engineSelect.addEventListener("change", e => { state.engine = e.target.value; updateAll({ announce: true }); });
       trendSelect.addEventListener("change", e => { state.trendModel = e.target.value; renderLineChart(); });
-      document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll(); });
+      document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll({ announce: true }); });
       let searchDebounceTimer = null;
       document.getElementById("searchInput").addEventListener("input", e => {
         state.search = e.target.value.trim().toLowerCase();
         clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(() => updateAll(), 150);
+        searchDebounceTimer = setTimeout(() => updateAll({ announce: true }), 150);
       });
 
       document.querySelectorAll("thead th[data-sort] .sort-btn").forEach(btn => {
@@ -2757,11 +2770,23 @@
       }).join("");
     }
 
-    function updateAll() {
+    function announceFilterStatus(message) {
+      const el = document.getElementById("filterStatusAnnouncer");
+      if (!el) return;
+      const next = String(message || "");
+      el.textContent = el.textContent === next ? `${next}\u200B` : next;
+    }
+
+    function updateAll({ announce = false } = {}) {
       const rows = getFilteredData();
       updateKPIs(rows);
       renderBarChart(rows);
       renderTable(rows);
+      if (announce) {
+        const dualCount = rows.filter(r => r.gpu_count === 2).length;
+        const singleCount = rows.filter(r => r.gpu_count === 1).length;
+        announceFilterStatus(t("statusBenchFiltered", rows.length, BENCH_DATA.length, dualCount, singleCount));
+      }
     }
 
     // ===== 微缩场景题库（按需懒加载 assets/prompts.js） =====
@@ -2809,12 +2834,7 @@
     function ensurePromptsLoaded() {
       if (promptsLoadState === "loaded" || syncPromptsFromGlobal()) {
         updatePromptRule();
-        renderPromptList();
-        if (PROMPTS.length && !pState.current) {
-          selectPrompt(PROMPTS[0].no, { copy: false });
-        } else if (pState.current) {
-          renderPromptDetail();
-        }
+        syncFilteredPrompts({ announce: false });
         return Promise.resolve(PROMPTS);
       }
       if (promptsLoadPromise) return promptsLoadPromise;
@@ -2828,14 +2848,7 @@
         script.onload = () => {
           if (syncPromptsFromGlobal()) {
             updatePromptRule();
-            const filtered = getFilteredPrompts();
-            renderPromptList(filtered);
-            const target = filtered.length ? filtered[0] : PROMPTS[0];
-            if (target && !pState.current) {
-              selectPrompt(target.no, { copy: false });
-            } else {
-              renderPromptDetail();
-            }
+            syncFilteredPrompts({ announce: false });
             resolve(PROMPTS);
           } else {
             script.remove();
@@ -2885,8 +2898,9 @@
     function syncActivePromptItem({ focusItem = false } = {}) {
       const list = document.getElementById("promptList");
       if (!list) return;
+      const items = [...list.querySelectorAll(".prompt-item")];
       let activeBtn = null;
-      list.querySelectorAll(".prompt-item").forEach(btn => {
+      items.forEach(btn => {
         const active = btn.dataset.no === pState.current;
         btn.classList.toggle("active", active);
         if (active) {
@@ -2895,6 +2909,10 @@
         } else {
           btn.removeAttribute("aria-current");
         }
+      });
+      const tabbableBtn = activeBtn || items[0] || null;
+      items.forEach(btn => {
+        btn.setAttribute("tabindex", btn === tabbableBtn ? "0" : "-1");
       });
       if (focusItem && activeBtn) {
         activeBtn.focus();
@@ -2945,10 +2963,11 @@
         list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">${t("noPrompts")}</div>`;
         return;
       }
+      const tabbableNo = filteredRows.some(p => p.no === pState.current) ? pState.current : filteredRows[0].no;
       list.innerHTML = filteredRows.map(p => {
         const active = pState.current === p.no;
         return `
-        <button type="button" class="prompt-item${active ? " active" : ""}" data-no="${esc(p.no)}"${active ? ' aria-current="true"' : ""}>
+        <button type="button" class="prompt-item${active ? " active" : ""}" data-no="${esc(p.no)}" tabindex="${p.no === tabbableNo ? "0" : "-1"}"${active ? ' aria-current="true"' : ""}>
           <span class="no">${esc(p.no)}</span>
           <span class="t" lang="zh-CN">${esc(p.title)}</span>
           <span class="prompt-diff d-${esc(p.difficulty)}">${esc(diffLabel(p.difficulty))}</span>
@@ -2960,10 +2979,38 @@
       }
     }
 
+    function syncFilteredPrompts({ announce = false } = {}) {
+      if (promptsLoadState !== "loaded") {
+        renderPromptList();
+        return;
+      }
+      const rows = getFilteredPrompts();
+      if (!rows.length) {
+        pState.current = null;
+        renderPromptList(rows);
+        renderPromptDetail();
+      } else if (!rows.some(p => p.no === pState.current)) {
+        pState.current = rows[0].no;
+        renderPromptList(rows);
+        renderPromptDetail();
+      } else {
+        renderPromptList(rows);
+      }
+      if (announce) {
+        announceFilterStatus(t("statusPromptsFiltered", rows.length, PROMPTS.length));
+      }
+    }
+
     function renderPromptDetail({ restoreFocusId = null } = {}) {
       const p = PROMPT_BY_NO.get(pState.current);
       const box = document.getElementById("promptDetail");
-      if (!p) { box.innerHTML = `<p style="color:var(--text-muted)">${t("selectPrompt")}</p>`; return; }
+      if (!p) {
+        const msg = (promptsLoadState === "loaded" && getFilteredPrompts().length === 0)
+          ? t("noPrompts")
+          : t("selectPrompt");
+        box.innerHTML = `<p class="prompt-empty" style="color:var(--text-muted)">${esc(msg)}</p>`;
+        return;
+      }
       const focusedId = restoreFocusId || (box.contains(document.activeElement) ? document.activeElement.id : null);
       box.innerHTML = `
         <h3 lang="zh-CN">${esc(p.no)} · ${esc(p.title)}</h3>
@@ -3001,8 +3048,8 @@
       const rows = getFilteredPrompts();
       if (!rows.length) return;
       const i = rows.findIndex(p => p.no === pState.current);
-      const n = rows[(i + d + rows.length) % rows.length];
-      selectPrompt(n.no, { copy, focusItem, restoreFocusId });
+      const nextIdx = i < 0 ? (d >= 0 ? 0 : rows.length - 1) : (i + d + rows.length) % rows.length;
+      selectPrompt(rows[nextIdx].no, { copy, focusItem, restoreFocusId });
     }
 
     async function copyPrompt(p) {
@@ -3028,11 +3075,7 @@
           flushPromptSearch();
           pState.diff = btn.dataset.diff;
           syncToggleGroup(document.getElementById("diffFilter"), b => b.dataset.diff === pState.diff);
-          const rows = promptsLoadState === "loaded" ? getFilteredPrompts() : null;
-          renderPromptList(rows);
-          if (rows && rows.length && !rows.some(p => p.no === pState.current)) {
-            selectPrompt(rows[0].no, { copy: false });
-          }
+          syncFilteredPrompts({ announce: true });
         }
       });
 
@@ -3045,8 +3088,22 @@
       list.addEventListener("keydown", e => {
         if (promptsLoadState !== "loaded") return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.key === "ArrowDown") { e.preventDefault(); stepPrompt(1, { copy: false, focusItem: true }); }
-        if (e.key === "ArrowUp") { e.preventDefault(); stepPrompt(-1, { copy: false, focusItem: true }); }
+        const rows = getFilteredPrompts();
+        if (!rows.length) return;
+        const focusedItem = document.activeElement && list.contains(document.activeElement)
+          ? document.activeElement.closest(".prompt-item")
+          : null;
+        const baseNo = focusedItem ? focusedItem.dataset.no : pState.current;
+        const currentIdx = rows.findIndex(p => p.no === baseNo);
+        let nextIdx = null;
+        if (e.key === "ArrowDown") nextIdx = currentIdx < 0 ? 0 : (currentIdx + 1) % rows.length;
+        else if (e.key === "ArrowUp") nextIdx = currentIdx < 0 ? rows.length - 1 : (currentIdx - 1 + rows.length) % rows.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = rows.length - 1;
+        if (nextIdx !== null) {
+          e.preventDefault();
+          selectPrompt(rows[nextIdx].no, { copy: false, focusItem: true });
+        }
       });
 
       document.getElementById("promptSearch").addEventListener("input", e => {
@@ -3054,12 +3111,12 @@
         clearTimeout(promptSearchTimer);
         if (!pState.q.trim()) {
           promptSearchTimer = null;
-          renderPromptList();
+          syncFilteredPrompts({ announce: true });
           return;
         }
         promptSearchTimer = setTimeout(() => {
           promptSearchTimer = null;
-          renderPromptList();
+          syncFilteredPrompts({ announce: true });
         }, 150);
       });
 
