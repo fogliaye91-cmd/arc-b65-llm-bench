@@ -286,6 +286,206 @@ class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_lazy_mount_bar_charts_scroll_cleanup_print_and_fallbacks(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed")
+
+        chart_stub = """
+        window.__chartStats = { created: 0, destroyed: 0, live: 0, barCanvases: new WeakMap() };
+        window.Chart = class {
+          constructor(canvas, config) {
+            this.canvas = canvas;
+            this.config = config;
+            window.__chartStats.created += 1;
+            window.__chartStats.live += 1;
+            if (config && config.type === "bar" && canvas) {
+              const prev = window.__chartStats.barCanvases.get(canvas) || 0;
+              window.__chartStats.barCanvases.set(canvas, prev + 1);
+            }
+          }
+          destroy() {
+            window.__chartStats.destroyed += 1;
+            window.__chartStats.live -= 1;
+          }
+        };
+        """
+
+        io_spy_init = """
+        (() => {
+          const NativeIO = window.IntersectionObserver;
+          window.__ioStats = { created: 0, disconnected: 0, active: 0, lastRootMargin: null };
+          if (typeof NativeIO === "function") {
+            window.IntersectionObserver = class extends NativeIO {
+              constructor(cb, opts) {
+                super(cb, opts);
+                this.__disconnected = false;
+                window.__ioStats.created += 1;
+                window.__ioStats.active += 1;
+                window.__ioStats.lastRootMargin = opts ? opts.rootMargin : null;
+              }
+              disconnect() {
+                if (!this.__disconnected) {
+                  this.__disconnected = true;
+                  window.__ioStats.disconnected += 1;
+                  window.__ioStats.active -= 1;
+                }
+                return super.disconnect();
+              }
+            };
+          }
+        })();
+        """
+
+        with _LocalDocsServer(DOCS_DIR) as srv, sync_playwright() as p:
+            browser = self._launch_browser(p)
+            try:
+                page = browser.new_page(viewport={"width": 1280, "height": 720})
+                page_errors: list[str] = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.add_init_script(io_spy_init)
+                page.add_init_script(chart_stub)
+                page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort("failed"))
+
+                page.goto(srv.url, wait_until="networkidle")
+                self.assertEqual(page_errors, [])
+
+                # 1. Initial load defers off-screen charts while creating all cards, fixed heights, and a11y tables
+                initial = page.evaluate("""() => {
+                    const cards = [...document.querySelectorAll("#modelCharts .model-chart-card")];
+                    const heightsOk = cards.every(c => {
+                        const box = c.querySelector(".model-chart-box");
+                        return box && /^\\d+px$/.test(box.style.height);
+                    });
+                    const a11yOk = cards.every(c => {
+                        const canvas = c.querySelector("canvas");
+                        const srTable = canvas && canvas.querySelector(".sr-only table");
+                        const details = c.querySelector(".chart-a11y-details table");
+                        return (
+                            canvas &&
+                            canvas.getAttribute("role") === "img" &&
+                            !!canvas.getAttribute("aria-label") &&
+                            !!srTable &&
+                            !!details
+                        );
+                    });
+                    return {
+                        cardCount: cards.length,
+                        mountedCount: barCharts.length,
+                        pendingCount: pendingBarCharts.size,
+                        heightsOk,
+                        a11yOk,
+                        rootMargin: window.__ioStats.lastRootMargin,
+                        activeObservers: window.__ioStats.active
+                    };
+                }""")
+                self.assertGreater(initial["cardCount"], 4)
+                self.assertGreater(initial["mountedCount"], 0)
+                self.assertLess(initial["mountedCount"], initial["cardCount"])
+                self.assertEqual(initial["mountedCount"] + initial["pendingCount"], initial["cardCount"])
+                self.assertTrue(initial["heightsOk"])
+                self.assertTrue(initial["a11yOk"])
+                self.assertEqual(initial["rootMargin"], "250px 0px")
+                self.assertEqual(initial["activeObservers"], 1)
+
+                # 2. Scrolling through #modelCharts mounts every remaining chart once without duplicates
+                card_count = initial["cardCount"]
+                for idx in range(card_count):
+                    page.locator("#modelCharts .model-chart-card").nth(idx).scroll_into_view_if_needed()
+                page.wait_for_function("() => pendingBarCharts.size === 0", timeout=5000)
+
+                after_scroll = page.evaluate("""() => {
+                    const canvases = [...document.querySelectorAll("#modelCharts canvas")];
+                    const counts = canvases.map(c => window.__chartStats.barCanvases.get(c) || 0);
+                    return {
+                        mountedCount: barCharts.length,
+                        pendingCount: pendingBarCharts.size,
+                        allMountedOnce: counts.every(n => n === 1),
+                        activeObservers: window.__ioStats.active
+                    };
+                }""")
+                self.assertEqual(after_scroll["mountedCount"], card_count)
+                self.assertEqual(after_scroll["pendingCount"], 0)
+                self.assertTrue(after_scroll["allMountedOnce"])
+                self.assertEqual(after_scroll["activeObservers"], 0)
+
+                # Scroll back to top before rapid control clicks
+                page.evaluate("() => window.scrollTo(0, 0)")
+
+                # 3. Rapid clicks on gpuFilter, metricToggle, palette, and language do not leak charts or observers
+                page.locator('#gpuFilter .seg-btn[data-gpu="2"]').click()
+                page.locator('#gpuFilter .seg-btn[data-gpu="1"]').click()
+                page.locator('#gpuFilter .seg-btn[data-gpu="all"]').click()
+                page.locator('#metricToggle .seg-btn[data-metric="prefill"]').click()
+                page.locator('#metricToggle .seg-btn[data-metric="decode"]').click()
+                page.locator('.palette-btn[data-id="02"]').click()
+                page.locator('.palette-btn[data-id="04"]').click()
+                page.locator('.lang-btn[data-lang="en"]').click()
+                page.locator('.lang-btn[data-lang="zh"]').click()
+
+                after_rapid = page.evaluate("""() => ({
+                    liveCharts: window.__chartStats.live,
+                    expectedLive: barCharts.length + (lineChart ? 1 : 0),
+                    activeObservers: window.__ioStats.active,
+                    mountedCount: barCharts.length,
+                    pendingCount: pendingBarCharts.size
+                })""")
+                self.assertEqual(after_rapid["liveCharts"], after_rapid["expectedLive"])
+                self.assertLessEqual(after_rapid["activeObservers"], 1)
+                self.assertGreater(after_rapid["pendingCount"], 0)
+
+                # 4. Switching to prompts tab and re-rendering does not mount hidden benchmark charts
+                page.locator('.page-tab[data-page="prompts"]').click()
+                page.locator(".prompt-item").first.wait_for(state="visible", timeout=5000)
+                page.locator('.palette-btn[data-id="02"]').click()
+                while_hidden = page.evaluate("""() => ({
+                    mountedCount: barCharts.length,
+                    pendingCount: pendingBarCharts.size
+                })""")
+                self.assertEqual(while_hidden["mountedCount"], 0)
+                self.assertEqual(while_hidden["pendingCount"], card_count)
+
+                # Returning to bench tab mounts only visible/pre-mount charts
+                page.locator('.page-tab[data-page="bench"]').click()
+                after_return = page.evaluate("""() => ({
+                    mountedCount: barCharts.length,
+                    pendingCount: pendingBarCharts.size
+                })""")
+                self.assertGreater(after_return["mountedCount"], 0)
+                self.assertLess(after_return["mountedCount"], card_count)
+
+                # 5. beforeprint flushes all remaining unmounted bar charts
+                page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
+                after_print = page.evaluate("""() => ({
+                    mountedCount: barCharts.length,
+                    pendingCount: pendingBarCharts.size,
+                    activeObservers: window.__ioStats.active
+                })""")
+                self.assertEqual(after_print["mountedCount"], card_count)
+                self.assertEqual(after_print["pendingCount"], 0)
+                self.assertEqual(after_print["activeObservers"], 0)
+
+                # 6. Fallback when IntersectionObserver is unavailable mounts all charts immediately
+                no_io = page.evaluate("""() => {
+                    const savedIO = window.IntersectionObserver;
+                    window.IntersectionObserver = undefined;
+                    try {
+                        renderBarChart();
+                        return {
+                            mountedCount: barCharts.length,
+                            pendingCount: pendingBarCharts.size
+                        };
+                    } finally {
+                        window.IntersectionObserver = savedIO;
+                    }
+                }""")
+                self.assertEqual(no_io["mountedCount"], card_count)
+                self.assertEqual(no_io["pendingCount"], 0)
+                self.assertEqual(page_errors, [])
+            finally:
+                browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()

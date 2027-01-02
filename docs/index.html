@@ -2048,7 +2048,10 @@
       sortDir: "desc"
     };
 
+    const BAR_CHART_PREMOUNT_MARGIN_PX = 250;
     let barCharts = [];
+    let barChartObserver = null;
+    const pendingBarCharts = new Map();
     let lineChart = null;
 
     function getActivePalette() {
@@ -2387,6 +2390,103 @@
       chartBox.insertAdjacentElement("afterend", details);
     }
 
+    function resetBarCharts() {
+      if (barChartObserver) {
+        barChartObserver.disconnect();
+        barChartObserver = null;
+      }
+      pendingBarCharts.clear();
+      barCharts.forEach(c => c.destroy());
+      barCharts = [];
+    }
+
+    function isBenchPageHidden() {
+      const benchPage = document.getElementById("page-bench");
+      return !!(benchPage && benchPage.hidden);
+    }
+
+    function isCardInPremountViewport(card) {
+      const rect = card.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return false;
+      const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+      const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+      return (
+        rect.bottom >= -BAR_CHART_PREMOUNT_MARGIN_PX &&
+        rect.top <= vh + BAR_CHART_PREMOUNT_MARGIN_PX &&
+        rect.right >= 0 &&
+        rect.left <= vw
+      );
+    }
+
+    function mountPendingBarChart(card) {
+      const entry = pendingBarCharts.get(card);
+      if (!entry) return false;
+      pendingBarCharts.delete(card);
+      if (barChartObserver) barChartObserver.unobserve(card);
+      if (!card.isConnected || typeof Chart === "undefined") {
+        if (!pendingBarCharts.size && barChartObserver) {
+          barChartObserver.disconnect();
+          barChartObserver = null;
+        }
+        return false;
+      }
+
+      const { canvas, labels, values, colors, items, style } = entry;
+      barCharts.push(new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{ label: style.metricLabel, data: values, backgroundColor: colors, borderRadius: 6, borderSkipped: false, maxBarThickness: 18 }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              ...style.tooltipStyle,
+              callbacks: {
+                afterLabel: (context) => {
+                  const r = items[context.dataIndex];
+                  return [
+                    `${t("tipDate")}: ${r.date} | ${t("tipEngine")}: ${r.engine} ${trData(r.version)}`,
+                    `${t("tipQuant")}: ${trData(r.quant)}`,
+                    `${t("tipCtx")}: ${trData(r.max_tested_ctx)}`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: { border: { display: false }, grid: { color: style.gridColor }, ticks: { color: style.textMuted, font: { family: style.chartFont, size: 10.5 } } },
+            y: { border: { display: false }, grid: { display: false }, ticks: { color: style.textMain, font: { family: style.chartFont, size: 10.5, weight: "500" }, autoSkip: false } }
+          }
+        }
+      }));
+
+      if (!pendingBarCharts.size && barChartObserver) {
+        barChartObserver.disconnect();
+        barChartObserver = null;
+      }
+      return true;
+    }
+
+    function mountVisiblePendingBarCharts() {
+      if (!pendingBarCharts.size || isBenchPageHidden()) return;
+      const cardsToMount = [];
+      pendingBarCharts.forEach((_entry, card) => {
+        if (isCardInPremountViewport(card)) cardsToMount.push(card);
+      });
+      cardsToMount.forEach(card => mountPendingBarChart(card));
+    }
+
+    function flushPendingBarCharts() {
+      if (!pendingBarCharts.size) return;
+      const cards = [...pendingBarCharts.keys()];
+      cards.forEach(card => mountPendingBarChart(card));
+    }
+
     function renderBarChart(inputRows = getFilteredData()) {
       const p = getActivePalette();
       const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
@@ -2395,8 +2495,7 @@
       const rows = inputRows.filter(r => r[metricKey] !== null);
       const container = document.getElementById("modelCharts");
 
-      barCharts.forEach(c => c.destroy());
-      barCharts = [];
+      resetBarCharts();
       container.innerHTML = "";
 
       const groups = new Map();
@@ -2481,7 +2580,7 @@
           rows: a11yRows
         });
 
-        if (hasChartJs) pendingCharts.push({ canvas, labels, values, colors, items });
+        if (hasChartJs) pendingCharts.push({ card, canvas, labels, values, colors, items });
       });
       container.appendChild(frag);
 
@@ -2494,40 +2593,42 @@
       const tooltipStyle = isIce
         ? { backgroundColor: "rgba(12, 21, 34, 0.94)", titleColor: "#EEF6FF", bodyColor: "#97B0C9", borderColor: "rgba(186, 230, 253, 0.24)", borderWidth: 1, padding: 10, cornerRadius: 10 }
         : { backgroundColor: "rgba(255, 253, 248, 0.97)", titleColor: "#2A211A", bodyColor: "#5E5144", borderColor: "#DDD2BF", borderWidth: 1, padding: 10, cornerRadius: 10 };
+      const chartStyle = {
+        metricLabel,
+        chartFont,
+        gridColor,
+        tooltipStyle,
+        textMuted: p.textMuted,
+        textMain: p.textMain
+      };
 
-      pendingCharts.forEach(({ canvas, labels, values, colors, items }) => {
-        barCharts.push(new Chart(canvas, {
-          type: "bar",
-          data: {
-            labels,
-            datasets: [{ label: metricLabel, data: values, backgroundColor: colors, borderRadius: 6, borderSkipped: false, maxBarThickness: 18 }]
-          },
-          options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                ...tooltipStyle,
-                callbacks: {
-                  afterLabel: (context) => {
-                    const r = items[context.dataIndex];
-                    return [
-                      `${t("tipDate")}: ${r.date} | ${t("tipEngine")}: ${r.engine} ${trData(r.version)}`,
-                      `${t("tipQuant")}: ${trData(r.quant)}`,
-                      `${t("tipCtx")}: ${trData(r.max_tested_ctx)}`
-                    ];
-                  }
-                }
-              }
-            },
-            scales: {
-              x: { border: { display: false }, grid: { color: gridColor }, ticks: { color: p.textMuted, font: { family: chartFont, size: 10.5 } } },
-              y: { border: { display: false }, grid: { display: false }, ticks: { color: p.textMain, font: { family: chartFont, size: 10.5, weight: "500" }, autoSkip: false } }
-            }
+      pendingCharts.forEach(({ card, canvas, labels, values, colors, items }) => {
+        pendingBarCharts.set(card, { canvas, labels, values, colors, items, style: chartStyle });
+      });
+
+      if (typeof IntersectionObserver === "undefined") {
+        flushPendingBarCharts();
+        return;
+      }
+
+      mountVisiblePendingBarCharts();
+      if (!pendingBarCharts.size) return;
+
+      barChartObserver = new IntersectionObserver((entries) => {
+        if (isBenchPageHidden()) return;
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            mountPendingBarChart(entry.target);
           }
-        }));
+        });
+      }, {
+        root: null,
+        rootMargin: `${BAR_CHART_PREMOUNT_MARGIN_PX}px 0px`,
+        threshold: 0
+      });
+
+      pendingBarCharts.forEach((_entry, card) => {
+        barChartObserver.observe(card);
       });
     }
 
@@ -3074,9 +3175,13 @@
         pState.activePage = page;
         if (page === "prompts") {
           ensurePromptsLoaded().catch(() => {});
+        } else if (page === "bench") {
+          mountVisiblePendingBarCharts();
         }
       });
     }
+
+    window.addEventListener("beforeprint", flushPendingBarCharts);
 
     function bootDashboard() {
       initPaletteBar();
