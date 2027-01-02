@@ -1460,6 +1460,7 @@
         </div>
         <div class="kpi-value" id="kpiCount">—</div>
         <div class="kpi-sub" id="kpiCountSub">含 1×B65 与 2×B65 对比</div>
+        <div class="sr-only" id="benchFilterStatus" role="status" aria-live="polite" aria-atomic="true"></div>
       </div>
     </section>
 
@@ -1617,7 +1618,7 @@
         <div class="panel-header">
           <div>
             <h2 class="panel-title" data-i18n="promptDetailTitle">提示词明细</h2>
-            <div class="panel-subtitle" id="promptCountSub">—</div>
+            <div class="panel-subtitle" id="promptCountSub" role="status" aria-live="polite" aria-atomic="true">—</div>
           </div>
           <button class="action-btn" id="exportPromptsBtn" data-i18n="exportPromptsBtn">导出当前筛选 JSON</button>
         </div>
@@ -1734,6 +1735,7 @@
         promptsFoot1: "提示：点击提示词或「复制」按钮复制；焦点在左侧列表内时可用 <code>↑</code>/<code>↓</code> 切换。",
         promptsFoot2: "数据：<code>prompts/diorama-100.json</code> · 不含模型品牌字段",
         kpiCountSub: (d, s) => `2×B65: ${d} 条 · 1×B65: ${s} 条`,
+        benchFilterStatus: (n, d, s) => `共匹配 ${n} 条测试记录（2×B65: ${d} 条，1×B65: ${s} 条）`,
         noMatchData: "无匹配数据", noPrefill: "无 prefill 记录", noTtft: "无 TTFT 记录",
         noBarData: "当前筛选没有匹配的柱状图数据",
         chartFallbackTitle: "图表库未加载",
@@ -1838,6 +1840,7 @@
         promptsFoot2: "Data: <code>prompts/diorama-100.json</code> · no model-brand fields",
         tierRuleEn: "Difficulty rule: Easy ≤350 chars and ≤5 paragraphs · Medium otherwise · Hard ≥1200 chars or ≥20 paragraphs (Easy 40 / Medium 37 / Hard 25)",
         kpiCountSub: (d, s) => `2×B65: ${d} · 1×B65: ${s}`,
+        benchFilterStatus: (n, d, s) => `Showing ${n} matching ${n === 1 ? "record" : "records"} (2×B65: ${d}, 1×B65: ${s})`,
         noMatchData: "No matching data", noPrefill: "No prefill records", noTtft: "No TTFT records",
         noBarData: "No chart data for the current filter",
         chartFallbackTitle: "Chart library unavailable",
@@ -2050,6 +2053,7 @@
 
     let barCharts = [];
     let lineChart = null;
+    let hasBenchFilterAnnouncement = false;
 
     function getActivePalette() {
       return PALETTES.find(p => p.id === state.paletteId) || PALETTES[0];
@@ -2153,7 +2157,7 @@
         onSelect: btn => {
           state.gpu = btn.dataset.gpu;
           syncToggleGroup(document.getElementById("gpuFilter"), b => b.dataset.gpu === state.gpu);
-          updateAll();
+          updateAll({ announce: true });
         }
       });
 
@@ -2166,15 +2170,15 @@
         }
       });
 
-      modelSelect.addEventListener("change", e => { state.model = e.target.value; updateAll(); });
-      engineSelect.addEventListener("change", e => { state.engine = e.target.value; updateAll(); });
+      modelSelect.addEventListener("change", e => { state.model = e.target.value; updateAll({ announce: true }); });
+      engineSelect.addEventListener("change", e => { state.engine = e.target.value; updateAll({ announce: true }); });
       trendSelect.addEventListener("change", e => { state.trendModel = e.target.value; renderLineChart(); });
-      document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll(); });
+      document.getElementById("latestOnly").addEventListener("change", e => { state.latestOnly = e.target.checked; updateAll({ announce: true }); });
       let searchDebounceTimer = null;
       document.getElementById("searchInput").addEventListener("input", e => {
         state.search = e.target.value.trim().toLowerCase();
         clearTimeout(searchDebounceTimer);
-        searchDebounceTimer = setTimeout(() => updateAll(), 150);
+        searchDebounceTimer = setTimeout(() => updateAll({ announce: true }), 150);
       });
 
       document.querySelectorAll("thead th[data-sort] .sort-btn").forEach(btn => {
@@ -2230,11 +2234,19 @@
       return rows;
     }
 
-    function updateKPIs(rows) {
+    function updateKPIs(rows, { announce = false } = {}) {
       document.getElementById("kpiCount").textContent = rows.length;
       const dualCount = rows.filter(r => r.gpu_count === 2).length;
       const singleCount = rows.filter(r => r.gpu_count === 1).length;
       document.getElementById("kpiCountSub").textContent = t("kpiCountSub", dualCount, singleCount);
+
+      if (announce) hasBenchFilterAnnouncement = true;
+      const benchStatusEl = document.getElementById("benchFilterStatus");
+      if (benchStatusEl && (announce || hasBenchFilterAnnouncement)) {
+        benchStatusEl.textContent = rows.length
+          ? t("benchFilterStatus", rows.length, dualCount, singleCount)
+          : t("noRows");
+      }
 
       if (!rows.length) {
         ["kpiMaxDecode", "kpiMaxPrefill", "kpiMinTtft"].forEach(id => document.getElementById(id).textContent = "—");
@@ -2757,9 +2769,9 @@
       }).join("");
     }
 
-    function updateAll() {
+    function updateAll({ announce = false } = {}) {
       const rows = getFilteredData();
-      updateKPIs(rows);
+      updateKPIs(rows, { announce });
       renderBarChart(rows);
       renderTable(rows);
     }
@@ -2933,7 +2945,7 @@
 
       const listHadFocus = list.contains(document.activeElement);
       const filteredRows = rows || getFilteredPrompts();
-      countSub.textContent = t(
+      const countText = t(
         "promptCountSub",
         filteredRows.length,
         PROMPTS.length,
@@ -2942,9 +2954,11 @@
         PROMPT_DIFF_COUNTS["困难"]
       );
       if (!filteredRows.length) {
+        countSub.textContent = `${countText} · ${t("noPrompts")}`;
         list.innerHTML = `<div style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.84rem">${t("noPrompts")}</div>`;
         return;
       }
+      countSub.textContent = countText;
       list.innerHTML = filteredRows.map(p => {
         const active = pState.current === p.no;
         return `
