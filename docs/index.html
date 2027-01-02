@@ -1000,6 +1000,9 @@
       grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
       gap: 14px;
     }
+    .model-charts.is-loading {
+      min-height: 100vh;
+    }
     .model-chart-card {
       border: 1px solid var(--border);
       border-radius: 14px;
@@ -1402,7 +1405,10 @@
         </div>
 
         <div class="header-tools">
-          <div class="palette-bar" id="paletteBar" role="group" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
+          <div class="palette-bar" id="paletteBar" role="group" aria-label="配色方案切换" data-i18n-aria="paletteAria">
+            <button type="button" class="palette-btn active" data-id="04" aria-pressed="true" aria-label="配色方案 04 暖米纸感"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg><span class="palette-label">暖米纸感</span></button>
+            <button type="button" class="palette-btn" data-id="02" aria-pressed="false" aria-label="配色方案 02 冰感毛玻璃"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><path d="m20 16-4-4 4-4"></path><path d="m4 8 4 4-4 4"></path><path d="m16 4-4 4-4-4"></path><path d="m8 20 4-4 4 4"></path></svg><span class="palette-label">冰感毛玻璃</span></button>
+          </div>
           <div class="lang-switch" id="langSwitch" role="group" aria-label="语言切换" data-i18n-aria="langAria">
             <button class="lang-btn" data-lang="zh" lang="zh-CN">中文</button>
             <button class="lang-btn" data-lang="en" lang="en">EN</button>
@@ -1507,7 +1513,7 @@
             <button class="seg-btn" data-metric="prefill">Prefill (tok/s)</button>
           </div>
         </div>
-        <div class="model-charts" id="modelCharts"></div>
+        <div class="model-charts is-loading" id="modelCharts"></div>
       </div>
 
       <div class="panel">
@@ -2104,15 +2110,21 @@
 
     function initPaletteBar() {
       const bar = document.getElementById("paletteBar");
-      bar.innerHTML = "";
+      if (!bar) return;
       PALETTES.forEach(p => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "palette-btn";
-        btn.dataset.id = p.id;
-        btn.innerHTML = `${p.id === "02" ? ICON_SNOWFLAKE : ICON_SUN}<span class="palette-label"></span>`;
-        btn.addEventListener("click", () => applyPalette(p.id));
-        bar.appendChild(btn);
+        let btn = bar.querySelector(`.palette-btn[data-id="${p.id}"]`);
+        if (!btn) {
+          btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "palette-btn";
+          btn.dataset.id = p.id;
+          btn.innerHTML = `${p.id === "02" ? ICON_SNOWFLAKE : ICON_SUN}<span class="palette-label"></span>`;
+          bar.appendChild(btn);
+        }
+        if (!btn.dataset.bound) {
+          btn.addEventListener("click", () => applyPalette(p.id));
+          btn.dataset.bound = "1";
+        }
       });
       syncToggleGroup(bar, btn => btn.dataset.id === state.paletteId);
       updatePaletteAriaLabels();
@@ -2407,6 +2419,7 @@
       const models = [...groups.keys()].sort();
       if (!models.length) {
         container.innerHTML = `<div style="grid-column:1/-1;padding:24px;text-align:center;color:var(--text-muted)">${t("noBarData")}</div>`;
+        container.classList.remove("is-loading");
         return;
       }
 
@@ -2484,6 +2497,7 @@
         if (hasChartJs) pendingCharts.push({ canvas, labels, values, colors, items });
       });
       container.appendChild(frag);
+      container.classList.remove("is-loading");
 
       if (!hasChartJs) return;
       const isIce = p.id === "02";

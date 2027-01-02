@@ -286,6 +286,87 @@ class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_initial_load_cls_stays_low_across_viewports_and_offline_fallback(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed")
+
+        cls_observer_script = """
+            window.__clsScore = 0;
+            window.__clsEntries = [];
+            new PerformanceObserver((list) => {
+              for (const entry of list.getEntries()) {
+                if (!entry.hadRecentInput) {
+                  window.__clsScore += entry.value;
+                  window.__clsEntries.push(entry.value);
+                }
+              }
+            }).observe({ type: "layout-shift", buffered: true });
+        """
+
+        scenarios = [
+            ("desktop_1280x900", {"width": 1280, "height": 900}, False),
+            ("mobile_390x844", {"width": 390, "height": 844}, False),
+            ("offline_cdn_1280x900", {"width": 1280, "height": 900}, True),
+        ]
+
+        with _LocalDocsServer(DOCS_DIR) as srv, sync_playwright() as p:
+            browser = self._launch_browser(p)
+            try:
+                for label, viewport, block_cdn in scenarios:
+                    with self.subTest(scenario=label):
+                        context = browser.new_context(viewport=viewport)
+                        try:
+                            page = context.new_page()
+                            page_errors: list[str] = []
+                            page.on("pageerror", lambda err: page_errors.append(str(err)))
+                            page.add_init_script(cls_observer_script)
+
+                            if block_cdn:
+                                page.route(
+                                    "https://cdn.jsdelivr.net/**",
+                                    lambda route: route.abort("failed"),
+                                )
+                            else:
+                                page.add_init_script(
+                                    "if (typeof window.Chart === 'undefined') {"
+                                    "  window.Chart = class { constructor() {} destroy() {} update() {} };"
+                                    "}"
+                                )
+                                page.route(
+                                    "https://cdn.jsdelivr.net/**",
+                                    lambda route: route.abort("failed"),
+                                )
+
+                            page.goto(srv.url, wait_until="networkidle")
+                            page.wait_for_timeout(150)
+
+                            cls_score = page.evaluate("window.__clsScore")
+                            self.assertEqual(page_errors, [], f"{label}: uncaught errors {page_errors}")
+                            self.assertLessEqual(
+                                cls_score,
+                                0.05,
+                                f"{label}: CLS {cls_score:.4f} exceeded 0.05 threshold",
+                            )
+                            self.assertFalse(
+                                page.locator("#modelCharts").evaluate(
+                                    "el => el.classList.contains('is-loading')"
+                                ),
+                                f"{label}: #modelCharts should remove is-loading after boot",
+                            )
+                            self.assertGreaterEqual(page.locator("#paletteBar .palette-btn").count(), 2)
+
+                            if viewport["width"] <= 390:
+                                has_overflow = page.evaluate(
+                                    "document.documentElement.scrollWidth > document.documentElement.clientWidth"
+                                )
+                                self.assertFalse(has_overflow, f"{label}: unexpected horizontal overflow")
+                        finally:
+                            context.close()
+            finally:
+                browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()
