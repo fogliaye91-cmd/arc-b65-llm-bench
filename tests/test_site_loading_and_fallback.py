@@ -286,6 +286,191 @@ class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_mobile_reflow_and_wrapped_chart_labels(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed")
+
+        chart_stub = """
+        window.__capturedBarCharts = [];
+        window.Chart = class {
+          constructor(canvas, config) {
+            this.canvas = canvas;
+            this.config = config;
+            if (config && config.type === "bar") {
+              window.__capturedBarCharts.push({
+                canvas,
+                labels: config.data.labels,
+                yTickFont: config.options.scales.y.ticks.font,
+              });
+            }
+          }
+          destroy() {
+            window.__capturedBarCharts = window.__capturedBarCharts.filter(c => c.canvas !== this.canvas);
+          }
+        };
+        """
+
+        with _LocalDocsServer(DOCS_DIR) as srv, sync_playwright() as p:
+            browser = self._launch_browser(p)
+            try:
+                for lang in ("zh", "en"):
+                    for vw in (320, 375, 414, 1280):
+                        page = browser.new_page(viewport={"width": vw, "height": 900})
+                        page_errors: list[str] = []
+                        page.on("pageerror", lambda err: page_errors.append(str(err)))
+                        page.add_init_script(chart_stub)
+                        page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort("failed"))
+
+                        page.goto(srv.url, wait_until="networkidle")
+                        if lang == "en":
+                            page.locator('.lang-btn[data-lang="en"]').click()
+
+                        self.assertEqual(page_errors, [], f"Uncaught errors at {vw}px ({lang}): {page_errors}")
+
+                        metrics = page.evaluate(
+                            """() => {
+                            const sw = document.documentElement.scrollWidth;
+                            const cw = document.documentElement.clientWidth;
+                            const measureCtx = document.createElement("canvas").getContext("2d");
+                            let clippedBars = 0;
+                            let totalBars = 0;
+                            let twoLineBars = 0;
+                            let singleLineBars = 0;
+                            const chartCount = window.__capturedBarCharts.length;
+                            for (const c of window.__capturedBarCharts) {
+                              const boxW = c.canvas.parentElement.clientWidth;
+                              const maxAvail = Math.floor(boxW * 0.5) - 3;
+                              const f = c.yTickFont || {};
+                              measureCtx.font = `${f.weight ? f.weight + " " : ""}${f.size || 10.5}px ${f.family || "sans-serif"}`;
+                              for (const lbl of c.labels) {
+                                totalBars += 1;
+                                const isTwoLine = Array.isArray(lbl) && lbl.length === 2;
+                                if (isTwoLine) twoLineBars += 1;
+                                else singleLineBars += 1;
+                                const lines = Array.isArray(lbl) ? lbl : [String(lbl)];
+                                if (lines.some(line => measureCtx.measureText(line).width > maxAvail + 0.5)) {
+                                  clippedBars += 1;
+                                }
+                              }
+                            }
+                            return { sw, cw, chartCount, totalBars, twoLineBars, singleLineBars, clippedBars };
+                        }"""
+                        )
+
+                        self.assertLessEqual(
+                            metrics["sw"],
+                            metrics["cw"],
+                            f"Benchmark tab overflow at {vw}px ({lang}): scrollWidth={metrics['sw']} > clientWidth={metrics['cw']}",
+                        )
+                        self.assertEqual(metrics["chartCount"], 11)
+                        self.assertGreaterEqual(metrics["totalBars"], 66)
+                        self.assertEqual(
+                            metrics["clippedBars"],
+                            0,
+                            f"Clipped bar chart y-axis labels at {vw}px ({lang}): {metrics}",
+                        )
+                        if vw <= 560:
+                            self.assertEqual(metrics["twoLineBars"], metrics["totalBars"])
+                            self.assertEqual(metrics["singleLineBars"], 0)
+                        else:
+                            self.assertEqual(metrics["singleLineBars"], metrics["totalBars"])
+                            self.assertEqual(metrics["twoLineBars"], 0)
+
+                        # Verify Prompts tab also has zero horizontal overflow at 320px
+                        if vw == 320:
+                            page.locator('.page-tab[data-page="prompts"]').click()
+                            page.locator(".prompt-item").first.wait_for(state="visible", timeout=5000)
+                            prompts_dims = page.evaluate(
+                                "() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })"
+                            )
+                            self.assertLessEqual(
+                                prompts_dims["sw"],
+                                prompts_dims["cw"],
+                                f"Prompts tab overflow at 320px ({lang}): {prompts_dims}",
+                            )
+                            self.assertEqual(page_errors, [])
+
+                        page.close()
+            finally:
+                browser.close()
+
+    def test_breakpoint_resize_updates_bar_labels_and_heights(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed")
+
+        chart_stub = """
+        window.__capturedBarCharts = [];
+        window.Chart = class {
+          constructor(canvas, config) {
+            this.canvas = canvas;
+            this.config = config;
+            if (config && config.type === "bar") {
+              window.__capturedBarCharts.push({
+                canvas,
+                labels: config.data.labels,
+              });
+            }
+          }
+          destroy() {
+            window.__capturedBarCharts = window.__capturedBarCharts.filter(c => c.canvas !== this.canvas);
+          }
+        };
+        """
+
+        with _LocalDocsServer(DOCS_DIR) as srv, sync_playwright() as p:
+            browser = self._launch_browser(p)
+            try:
+                page = browser.new_page(viewport={"width": 1280, "height": 900})
+                page_errors: list[str] = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.add_init_script(chart_stub)
+                page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort("failed"))
+
+                page.goto(srv.url, wait_until="networkidle")
+
+                def _snapshot():
+                    return page.evaluate(
+                        """() => {
+                        const first = window.__capturedBarCharts[0];
+                        const maxBoxHeight = Math.max(
+                          ...Array.from(document.querySelectorAll(".model-chart-box")).map(el => parseInt(el.style.height, 10) || 0)
+                        );
+                        return {
+                          isTwoLine: Boolean(first && Array.isArray(first.labels[0]) && first.labels[0].length === 2),
+                          maxBoxHeight,
+                        };
+                    }"""
+                    )
+
+                desktop = _snapshot()
+                self.assertFalse(desktop["isTwoLine"])
+                self.assertLessEqual(desktop["maxBoxHeight"], 420)
+
+                page.set_viewport_size({"width": 320, "height": 900})
+                page.wait_for_function(
+                    "() => window.__capturedBarCharts.length === 11 && Array.isArray(window.__capturedBarCharts[0].labels[0])",
+                    timeout=5000,
+                )
+                mobile = _snapshot()
+                self.assertTrue(mobile["isTwoLine"])
+                self.assertGreater(mobile["maxBoxHeight"], 420)
+
+                page.set_viewport_size({"width": 1280, "height": 900})
+                page.wait_for_function(
+                    "() => window.__capturedBarCharts.length === 11 && typeof window.__capturedBarCharts[0].labels[0] === 'string'",
+                    timeout=5000,
+                )
+                back_to_desktop = _snapshot()
+                self.assertFalse(back_to_desktop["isTwoLine"])
+                self.assertLessEqual(back_to_desktop["maxBoxHeight"], 420)
+                self.assertEqual(page_errors, [])
+            finally:
+                browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()
