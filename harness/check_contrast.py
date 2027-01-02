@@ -40,11 +40,13 @@ ROOT_TO_PALETTE_KEYS = {
     "--text-main": "textMain",
     "--text-muted": "textMuted",
     "--border": "border",
+    "--control-border": "controlBorder",
     "--dual-bar": "dualBar",
     "--single-bar": "singleBar",
 }
 
-REQUIRED_PALETTE_KEYS = tuple(ROOT_TO_PALETTE_KEYS.values()) + ("id", "name")
+REQUIRED_PALETTE_KEYS = tuple(ROOT_TO_PALETTE_KEYS.values()) + ("id", "name", "colorScheme")
+VALID_COLOR_SCHEMES = ("light", "dark")
 
 
 def parse_hex(color: str) -> tuple[float, float, float]:
@@ -119,6 +121,39 @@ def parse_root_vars(html: str) -> dict[str, str]:
     return variables
 
 
+def parse_root_color_scheme(html: str) -> str | None:
+    match = re.search(r":root\s*\{([^}]*)\}", html, re.DOTALL)
+    if not match:
+        raise ValueError("Could not find `:root { ... }` block in HTML")
+    block = re.sub(r"/\*.*?\*/", "", match.group(1), flags=re.DOTALL)
+    scheme_match = re.search(r"\bcolor-scheme\s*:\s*([^;]+);", block)
+    return scheme_match.group(1).strip() if scheme_match else None
+
+
+def check_placeholder_rule(html: str) -> list[str]:
+    style_blocks = re.findall(r"<style\b[^>]*>(.*?)</style>", html, re.DOTALL | re.IGNORECASE)
+    css = "\n".join(style_blocks) if style_blocks else html
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    rules = re.findall(r"::placeholder\s*\{([^}]*)\}", css, re.DOTALL | re.IGNORECASE)
+    if not rules:
+        return ["Missing `::placeholder` CSS rule in docs/index.html"]
+
+    has_color = any(
+        re.search(r"\bcolor\s*:\s*var\(\s*--text-muted\s*\)\s*(?:;|$)", body, re.IGNORECASE)
+        for body in rules
+    )
+    has_opacity = any(
+        re.search(r"\bopacity\s*:\s*1(?:\.0+)?\s*(?:;|$)", body, re.IGNORECASE)
+        for body in rules
+    )
+    errors: list[str] = []
+    if not has_color:
+        errors.append("`::placeholder` CSS rule must set `color: var(--text-muted)`")
+    if not has_opacity:
+        errors.append("`::placeholder` CSS rule must set `opacity: 1`")
+    return errors
+
+
 def parse_palettes(html: str) -> list[dict[str, str]]:
     match = re.search(
         r"const\s+PALETTES\s*=\s*\[(.*?)\];",
@@ -144,6 +179,7 @@ def parse_palettes(html: str) -> list[dict[str, str]]:
 def check_root_sync(
     root_vars: dict[str, str],
     palettes: list[dict[str, str]],
+    root_color_scheme: str | None = None,
 ) -> list[str]:
     errors: list[str] = []
     default_palette = next(
@@ -165,6 +201,17 @@ def check_root_sync(
                 f":root {css_var}={root_val!r} does not match "
                 f"Palette {DEFAULT_PALETTE_ID} {js_key}={palette_val!r}"
             )
+
+    expected_scheme = default_palette.get("colorScheme")
+    if root_color_scheme is None:
+        errors.append(":root missing color-scheme")
+    elif expected_scheme is None:
+        errors.append(f"Palette {DEFAULT_PALETTE_ID} missing colorScheme")
+    elif root_color_scheme.lower() != expected_scheme.lower():
+        errors.append(
+            f":root color-scheme={root_color_scheme!r} does not match "
+            f"Palette {DEFAULT_PALETTE_ID} colorScheme={expected_scheme!r}"
+        )
     return errors
 
 
@@ -173,6 +220,14 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
     missing = [key for key in REQUIRED_PALETTE_KEYS if key not in palette]
     if missing:
         return ([f"Palette {pid}: missing required key(s): {', '.join(missing)}"], 0.0, 0.0)
+
+    color_scheme = palette["colorScheme"].lower()
+    if color_scheme not in VALID_COLOR_SCHEMES:
+        return (
+            [f"Palette {pid}: invalid colorScheme={palette['colorScheme']!r} (expected one of {VALID_COLOR_SCHEMES})"],
+            0.0,
+            0.0,
+        )
 
     primary = parse_hex(palette["primary"])
     secondary = parse_hex(palette["secondary"])
@@ -184,6 +239,7 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
     bg_subtle = parse_hex(palette["bgSubtle"])
     text_main = parse_hex(palette["textMain"])
     text_muted = parse_hex(palette["textMuted"])
+    control_border = parse_hex(palette["controlBorder"])
     dual_bar = parse_hex(palette["dualBar"])
     single_bar = parse_hex(palette["singleBar"])
 
@@ -201,6 +257,8 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
         ("textMuted on bgPage (tabs/footer)", text_muted, bg_page, NORMAL_TEXT_MIN, "normal-text"),
         ("textMuted on bgSurface", text_muted, bg_surface, NORMAL_TEXT_MIN, "normal-text"),
         ("textMuted on bgSubtle", text_muted, bg_subtle, NORMAL_TEXT_MIN, "normal-text"),
+        ("textMuted on bgSurface (input::placeholder)", text_muted, bg_surface, NORMAL_TEXT_MIN, "normal-text"),
+        ("textMuted on bgSubtle (promptSearch::placeholder)", text_muted, bg_subtle, NORMAL_TEXT_MIN, "normal-text"),
         ("secondaryText on primary (h1/badge-single)", secondary_text, primary, NORMAL_TEXT_MIN, "normal-text"),
         ("secondaryText on bgPage (active tab)", secondary_text, bg_page, NORMAL_TEXT_MIN, "normal-text"),
         ("secondaryText on bgSurface (titles/buttons)", secondary_text, bg_surface, NORMAL_TEXT_MIN, "normal-text"),
@@ -223,6 +281,8 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
         ("secondary on bgSubtle (active seg-btn/focus border)", secondary, bg_subtle, NON_TEXT_MIN, "non-text"),
         ("secondaryText on bgPage (active tab border)", secondary_text, bg_page, NON_TEXT_MIN, "non-text"),
         ("secondaryText on bgSurface (action-btn border)", secondary_text, bg_surface, NON_TEXT_MIN, "non-text"),
+        ("controlBorder on bgSurface (form control border)", control_border, bg_surface, NON_TEXT_MIN, "non-text"),
+        ("controlBorder on bgSubtle (promptSearch border)", control_border, bg_subtle, NON_TEXT_MIN, "non-text"),
     ]
 
     failures: list[str] = []
@@ -246,11 +306,15 @@ def check_palette(palette: dict[str, str]) -> tuple[list[str], float, float]:
 def run(html_path: Path) -> int:
     html = html_path.read_text(encoding="utf-8")
     root_vars = parse_root_vars(html)
+    root_color_scheme = parse_root_color_scheme(html)
     palettes = parse_palettes(html)
 
     all_failures: list[str] = []
-    sync_errors = check_root_sync(root_vars, palettes)
+    sync_errors = check_root_sync(root_vars, palettes, root_color_scheme)
     all_failures.extend(sync_errors)
+
+    placeholder_errors = check_placeholder_rule(html)
+    all_failures.extend(placeholder_errors)
 
     for palette in palettes:
         pid = palette.get("id", "?")
@@ -267,6 +331,11 @@ def run(html_path: Path) -> int:
         print(":root sync check: FAIL")
     else:
         print(f":root sync check: OK (matches Palette {DEFAULT_PALETTE_ID})")
+
+    if placeholder_errors:
+        print("::placeholder CSS check: FAIL")
+    else:
+        print("::placeholder CSS check: OK")
 
     if all_failures:
         print("\nContrast check FAILED:", file=sys.stderr)
