@@ -296,6 +296,106 @@ class TestCompileReportValidation(unittest.TestCase):
                 compile_report.load_json(bad)
             self.assertIn(str(bad), str(ctx.exception))
 
+    def test_null_nested_json_fields_render_cleanly(self):
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td) / "run-nulls"
+            run_dir.mkdir()
+            (run_dir / "results.json").write_text(
+                json.dumps({
+                    "schema": 1,
+                    "model": "Null-Safe-Model",
+                    "suites": None,
+                }),
+                encoding="utf-8",
+            )
+            (run_dir / "identity.json").write_text(
+                json.dumps({
+                    "hardware": None,
+                    "engine": None,
+                    "model": None,
+                    "quant_disclosure": None,
+                    "runtime": None,
+                    "protocol": None,
+                }),
+                encoding="utf-8",
+            )
+            (run_dir / "parity-summary.json").write_text(
+                json.dumps({"spec_parity": None}),
+                encoding="utf-8",
+            )
+
+            proc = _run_cli(["--run", str(run_dir)])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stderr, "")
+            self.assertIn("# Null-Safe-Model 测速表 — 未注明", proc.stdout)
+            self.assertIn("`unmeasured`", proc.stdout)
+
+    def test_null_speed_and_cell_median_fields_render_cleanly(self):
+        for results_payload in (
+            {"model": "M", "suites": {"speed": None}},
+            {"model": "M", "suites": {"speed": {"cells": None}}},
+            {"model": "M", "suites": {"speed": {"cells": {"p0_reasoning_g1024": None}}}},
+            {"model": "M", "suites": {"speed": {"cells": {"p0_reasoning_g1024": {"median": None}}}}},
+            {"model": "M", "cells": None},
+        ):
+            with self.subTest(payload=results_payload):
+                with tempfile.TemporaryDirectory() as td:
+                    run_dir = Path(td) / "run-null-cells"
+                    run_dir.mkdir()
+                    (run_dir / "results.json").write_text(
+                        json.dumps(results_payload), encoding="utf-8"
+                    )
+                    proc = _run_cli(["--run", str(run_dir)])
+                    self.assertEqual(proc.returncode, 0, proc.stderr)
+                    self.assertEqual(proc.stderr, "")
+
+    def test_non_dict_nested_fields_fail_cleanly(self):
+        cases = [
+            ("results.json", {"suites": []}, {}),
+            ("results.json", {"suites": {"speed": "bad"}}, {}),
+            ("results.json", {"suites": {"speed": {"cells": []}}}, {}),
+            ("results.json", {"suites": {"speed": {"cells": {"p0": "bad"}}}}, {}),
+            ("results.json", {"suites": {"speed": {"cells": {"p0": {"median": 123}}}}}, {}),
+            ("identity.json", _sample_results(), {"hardware": []}),
+            ("identity.json", _sample_results(), {"protocol": "bad"}),
+            ("parity-summary.json", _sample_results(), {"spec_parity": "pass"}),
+        ]
+        for target_file, results_payload, extra_payload in cases:
+            with self.subTest(target=target_file, extra=extra_payload):
+                with tempfile.TemporaryDirectory() as td:
+                    run_dir = Path(td) / "run-bad-nested"
+                    run_dir.mkdir()
+                    (run_dir / "results.json").write_text(
+                        json.dumps(results_payload), encoding="utf-8"
+                    )
+                    if target_file != "results.json":
+                        (run_dir / target_file).write_text(
+                            json.dumps(extra_payload), encoding="utf-8"
+                        )
+                    proc = _run_cli(["--run", str(run_dir)])
+                    self.assertEqual(proc.returncode, 1)
+                    self.assertEqual(proc.stdout, "")
+                    self.assertIn("error:", proc.stderr.lower())
+                    self.assertNotIn("Traceback", proc.stderr)
+
+    def test_whitespace_only_gpu_model_falls_back_to_gpu(self):
+        with tempfile.TemporaryDirectory() as td:
+            run_dir = Path(td) / "run-blank-gpu"
+            run_dir.mkdir()
+            (run_dir / "results.json").write_text(
+                json.dumps(_sample_results()), encoding="utf-8"
+            )
+            ident = _sample_identity()
+            ident["hardware"]["gpu_model"] = "   \t\n  "
+            (run_dir / "identity.json").write_text(
+                json.dumps(ident), encoding="utf-8"
+            )
+
+            proc = _run_cli(["--run", str(run_dir), "--md-row"])
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(proc.stderr, "")
+            self.assertIn("| 2×GPU |", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()
