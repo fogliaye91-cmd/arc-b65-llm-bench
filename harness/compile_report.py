@@ -50,17 +50,33 @@ def load_json(p, required=False):
     return data
 
 
+def _as_dict(value, field_name):
+    """Return a dict for an optional JSON object field; treat None as {}, reject non-dicts."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(
+            f"Expected JSON object for '{field_name}', got {type(value).__name__}"
+        )
+    return value
+
+
 def speed_cells(results):
     """Return {cell_name: cell_dict} normalized to the standard schema.
     Accepts suites.speed.cells, flat cells, and the legacy xe-serve bench format
     (cells with median_post_tps / median_prefill_tps)."""
+    results = _as_dict(results, "results")
     if "suites" in results:
-        raw = (results["suites"].get("speed") or {}).get("cells") or {}
+        suites = _as_dict(results["suites"], "suites")
+        speed = _as_dict(suites.get("speed"), "suites.speed")
+        raw = _as_dict(speed.get("cells"), "suites.speed.cells")
     else:
-        raw = results.get("cells") or {}
+        raw = _as_dict(results.get("cells"), "cells")
     out = {}
     for name, c in raw.items():
+        c = _as_dict(c, f"cells.{name}")
         if "median" in c:
+            _as_dict(c.get("median"), f"cells.{name}.median")
             out[name] = c
             continue
         m = {}
@@ -73,10 +89,17 @@ def speed_cells(results):
             m["cold_input_rate"] = c.get("median_prefill_tps")
             m["ttft_s"] = c.get("median_ttft_s")
             m["prompt_tokens"] = c.get("median_prompt_n")
+        runs = c.get("runs")
+        if runs is None:
+            runs = []
+        elif not isinstance(runs, list):
+            raise ValueError(
+                f"Expected JSON array for 'cells.{name}.runs', got {type(runs).__name__}"
+            )
         out[name] = {"cell": name, "median": m,
-                     "runs": c.get("runs", []),
-                     "n_valid": len(c.get("runs", [])) or None,
-                     "n": len(c.get("runs", [])) or None}
+                     "runs": runs,
+                     "n_valid": len(runs) or None,
+                     "n": len(runs) or None}
     return out
 
 
@@ -135,16 +158,16 @@ def summarize(run_dir):
     res = load_json(run_dir / "results.json", required=True)
     ps = load_json(run_dir / "parity-summary.json")
     cells = speed_cells(res)
-    hw = ident.get("hardware", {})
-    eng = ident.get("engine", {})
-    mod = ident.get("model", {})
-    qd = ident.get("quant_disclosure", {})
-    rt = ident.get("runtime", {})
-    pr = ident.get("protocol", {})
+    hw = _as_dict(ident.get("hardware"), "identity.hardware")
+    eng = _as_dict(ident.get("engine"), "identity.engine")
+    mod = _as_dict(ident.get("model"), "identity.model")
+    qd = _as_dict(ident.get("quant_disclosure"), "identity.quant_disclosure")
+    rt = _as_dict(ident.get("runtime"), "identity.runtime")
+    pr = _as_dict(ident.get("protocol"), "identity.protocol")
 
     def med(cell, key):
-        c = cells.get(cell) or {}
-        return (c.get("median") or {}).get(key)
+        c = _as_dict(cells.get(cell), f"cells.{cell}")
+        return _as_dict(c.get("median"), f"cells.{cell}.median").get(key)
 
     decode = None
     for _c in ("p0_reasoning_g1024", "p0_code_g1024", "decode_card_code", "decode_short"):
@@ -165,7 +188,8 @@ def summarize(run_dir):
     ttft_long_pt = med(prefill_cell, "prompt_tokens") if prefill_cell else None
     gpus = hw.get("gpu_count")
     gpu_model = hw.get("gpu_model", "未注明")
-    short_gpu = gpu_model.split()[-1] if gpu_model else "GPU"
+    gpu_tokens = str(gpu_model).split() if gpu_model is not None else []
+    short_gpu = gpu_tokens[-1] if gpu_tokens else "GPU"
     ctx = rt.get("context_tokens")
     observed = max([v for v in [med(c, "prompt_tokens") for c in cells] if v] or [0]) or None
     if ttft_short is None:
@@ -176,12 +200,12 @@ def summarize(run_dir):
         ttft = f"{ttft_short} s"
         if ttft_long is not None:
             ttft += f" / {ttft_long} s（{ttft_long_pt} tok）"
-    quant = qd.get("weights", "未注明")
+    quant = qd.get("weights") or "未注明"
     if qd.get("kv"):
         quant += f"（KV {qd['kv']}）"
     row = {
-        "日期": pr.get("date_utc", "未注明"),
-        "模型名称": mod.get("family") or res.get("model", "未注明"),
+        "日期": pr.get("date_utc") or "未注明",
+        "模型名称": mod.get("family") or res.get("model") or "未注明",
         "量化情况": quant,
         "卡数": f"{gpus}×{short_gpu}" if gpus else "未注明",
         "使用引擎": engine_label(eng),
@@ -207,11 +231,11 @@ def summarize(run_dir):
     elif len(ttfts) >= 2:
         ttft_slots[1] = f"{fmt_secs(ttfts[0][1])}@{fmt_tok_k(ttfts[0][0])}"
         ttft_slots[2] = f"{fmt_secs(ttfts[-1][1])}@{fmt_tok_k(ttfts[-1][0])}"
-    sp = ps.get("spec_parity") or {}
-    parity = sp.get("status", "unmeasured")
+    sp = _as_dict(ps.get("spec_parity"), "parity-summary.spec_parity")
+    parity = sp.get("status") or "unmeasured"
     if sp.get("identity"):
         parity = f"{parity} {sp['identity']}"
-    quant_short = qd.get("weights", "未注明")
+    quant_short = qd.get("weights") or "未注明"
     compact = {
         "模型": row["模型名称"],
         "量化": quant_short,
@@ -239,7 +263,7 @@ def md_compact_row(row):
 def render(run_dir):
     row, compact, cells, ident, res = summarize(run_dir)
     lines = [f"# {row['模型名称']} 测速表 — {row['日期']}", ""]
-    pr = ident.get("protocol", {})
+    pr = _as_dict(ident.get("protocol"), "identity.protocol")
     lines.append(f"口径：{row['卡数']} · {row['使用引擎']} · 冷前缀 · "
                  f"n={pr.get('n', '未注明')} 中位（预热丢弃）· post-first（tokSOut）· "
                  f"tier {pr.get('tier', '未注明')}")
@@ -251,7 +275,7 @@ def render(run_dir):
               "post_first tok/s | TPOT ms | e2e s | n_valid/n |",
               "|---|---|---|---|---|---|---|---|---|"]
     for name, c in cells.items():
-        m = c.get("median") or {}
+        m = _as_dict(c.get("median"), f"cells.{name}.median")
         tpot = m.get("tpot_s")
         v = lambda x: "未测" if x is None else x
         lines.append("| {} | {} | {} | {} | {} | {} | {} | {} | {}/{} |".format(

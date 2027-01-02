@@ -210,6 +210,205 @@ class TestInputValidation(unittest.TestCase):
                 self.assertEqual(rc_bad, 1)
                 self.assertIn("error:", stderr_buf2.getvalue().lower())
 
+    def test_cli_unknown_or_empty_cells_exits_nonzero_and_preserves_results_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            corpus = Path(td) / "corpus"
+            corpus.mkdir()
+            (corpus / "doc.md").write_text("benchmark corpus text " * 200, encoding="utf-8")
+            out_dir = Path(td) / "out"
+            out_dir.mkdir()
+            results_path = out_dir / "results.json"
+            original = json.dumps(
+                {"schema": 1, "suites": {"speed": {"cells": {"p0_code_g1024": {"n": 1}}}}}
+            )
+            results_path.write_text(original, encoding="utf-8")
+
+            def _should_not_be_called(n, path, body):
+                return 200, "text/event-stream", _sse_response(["ok"])
+
+            with _MockServer(_should_not_be_called) as srv:
+                for bad_cells in ("nonexistent_cell", "p0_code_g1024,typo_cell", ",", "   ", "p0_code_g1024,"):
+                    with self.subTest(cells=bad_cells):
+                        proc = subprocess.run(
+                            [
+                                sys.executable,
+                                str(ROOT / "harness" / "run_bench.py"),
+                                "--url", srv.url,
+                                "--model", "test-model",
+                                "--suite", "speed",
+                                "--tier", "A",
+                                "--cells", bad_cells,
+                                "--corpus", str(corpus),
+                                "--out", str(out_dir),
+                            ],
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                        )
+                        self.assertEqual(proc.returncode, 1)
+                        self.assertIn("error:", proc.stderr.lower())
+                        self.assertNotIn("Traceback", proc.stderr)
+                        self.assertEqual(results_path.read_text(encoding="utf-8"), original)
+                self.assertEqual(len(srv.requests), 0)
+
+    def test_cli_cells_trims_whitespace_and_runs_selected_cells(self):
+        with tempfile.TemporaryDirectory() as td:
+            corpus = Path(td) / "corpus"
+            corpus.mkdir()
+            (corpus / "doc.md").write_text("benchmark corpus text " * 200, encoding="utf-8")
+            out_dir = Path(td) / "out"
+
+            def _handler(req_num, path, body):
+                return 200, "text/event-stream", _sse_response(
+                    ["tok1", " tok2"], prompt_tokens=16, completion_tokens=8
+                )
+
+            with _MockServer(_handler) as srv:
+                stdout_buf = io.StringIO()
+                stderr_buf = io.StringIO()
+                with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+                    rc = run_bench.main([
+                        "--url", srv.url,
+                        "--model", "m",
+                        "--suite", "speed",
+                        "--tier", "A",
+                        "--cells", " p0_code_g1024 , p0_reasoning_g1024 ",
+                        "--n", "1",
+                        "--corpus", str(corpus),
+                        "--retries", "0",
+                        "--retry-backoff", "0",
+                        "--out", str(out_dir),
+                    ])
+            self.assertEqual(rc, 0, stderr_buf.getvalue())
+            data = json.loads((out_dir / "results.json").read_text(encoding="utf-8"))
+            self.assertEqual(
+                set(data["suites"]["speed"]["cells"].keys()),
+                {"p0_code_g1024", "p0_reasoning_g1024"},
+            )
+
+    def test_cli_non_positive_n_and_parity_items_rejected(self):
+        with tempfile.TemporaryDirectory() as td:
+            out_dir = Path(td) / "should_not_exist"
+            for flag, bad_val, suite in (
+                ("--n", "0", "speed"),
+                ("--n", "-3", "speed"),
+                ("--parity-items", "0", "parity"),
+                ("--parity-items", "-2", "parity"),
+            ):
+                with self.subTest(flag=flag, val=bad_val):
+                    proc = subprocess.run(
+                        [
+                            sys.executable,
+                            str(ROOT / "harness" / "run_bench.py"),
+                            "--model", "test-model",
+                            "--suite", suite,
+                            flag, bad_val,
+                            "--out", str(out_dir),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(proc.returncode, 1)
+                    self.assertIn("error:", proc.stderr.lower())
+                    self.assertIn(flag, proc.stderr)
+                    self.assertNotIn("Traceback", proc.stderr)
+                    self.assertFalse(out_dir.exists())
+
+    def test_cli_file_backed_out_path_exits_cleanly(self):
+        with tempfile.TemporaryDirectory() as td:
+            blocker = Path(td) / "not_a_dir"
+            blocker.write_text("keep me", encoding="utf-8")
+
+            for out_path in (blocker, blocker / "nested"):
+                with self.subTest(out_path=str(out_path)):
+                    proc = subprocess.run(
+                        [
+                            sys.executable,
+                            str(ROOT / "harness" / "run_bench.py"),
+                            "--model", "test-model",
+                            "--suite", "quality",
+                            "--out", str(out_path),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                    )
+                    self.assertEqual(proc.returncode, 1)
+                    self.assertIn("error:", proc.stderr.lower())
+                    self.assertNotIn("Traceback", proc.stderr)
+                    self.assertEqual(blocker.read_text(encoding="utf-8"), "keep me")
+
+    def test_non_utf8_http_200_recorded_as_item_error_in_sanity_quality_parity(self):
+        def _bad_utf8_handler(req_num, path, body):
+            return 200, "application/json", b"\xff\xfe\xfd"
+
+        with tempfile.TemporaryDirectory() as td:
+            with _MockServer(_bad_utf8_handler) as srv:
+                # Parity
+                out_p = Path(td) / "out_parity"
+                stdout_buf, stderr_buf = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+                    rc_p = run_bench.main([
+                        "--url", srv.url,
+                        "--model", "m",
+                        "--suite", "parity",
+                        "--parity-items", "2",
+                        "--retries", "0",
+                        "--retry-backoff", "0",
+                        "--out", str(out_p),
+                    ])
+                self.assertEqual(rc_p, 1)
+                self.assertNotIn("Traceback", stderr_buf.getvalue())
+                p_items = json.loads((out_p / "results.json").read_text(encoding="utf-8"))[
+                    "suites"]["parity"]["cells"]["parity"]["items"]
+                self.assertEqual(len(p_items), 2)
+                for item in p_items:
+                    self.assertIsNone(item["output_sha256"])
+                    self.assertIn("UnicodeDecodeError", item["error"])
+
+                # Quality
+                out_q = Path(td) / "out_quality"
+                stdout_buf, stderr_buf = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+                    rc_q = run_bench.main([
+                        "--url", srv.url,
+                        "--model", "m",
+                        "--suite", "quality",
+                        "--retries", "0",
+                        "--retry-backoff", "0",
+                        "--out", str(out_q),
+                    ])
+                self.assertEqual(rc_q, 1)
+                self.assertNotIn("Traceback", stderr_buf.getvalue())
+                q_items = json.loads((out_q / "results.json").read_text(encoding="utf-8"))[
+                    "suites"]["quality"]["cells"]["battery"]["items"]
+                self.assertEqual(len(q_items), len(run_bench.QUALITY_ITEMS))
+                for item in q_items:
+                    self.assertFalse(item["passed_strict"])
+                    self.assertIn("UnicodeDecodeError", item["error"])
+
+                # Sanity
+                out_s = Path(td) / "out_sanity"
+                stdout_buf, stderr_buf = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+                    rc_s = run_bench.main([
+                        "--url", srv.url,
+                        "--model", "m",
+                        "--suite", "sanity",
+                        "--retries", "0",
+                        "--retry-backoff", "0",
+                        "--out", str(out_s),
+                    ])
+                self.assertEqual(rc_s, 1)
+                self.assertNotIn("Traceback", stderr_buf.getvalue())
+                s_items = json.loads((out_s / "results.json").read_text(encoding="utf-8"))[
+                    "suites"]["sanity"]["cells"]["sanity"]["items"]
+                self.assertEqual(len(s_items), 12)
+                for item in s_items:
+                    self.assertFalse(item["passed"])
+                    self.assertIn("UnicodeDecodeError", item["reason"])
+
 
 class TestRetriesAndHttp(unittest.TestCase):
     def test_http_json_retries_transient_503_then_succeeds(self):

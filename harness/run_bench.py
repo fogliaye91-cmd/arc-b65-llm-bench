@@ -73,6 +73,7 @@ REQUEST_ERRORS = (
     OSError,
     http.client.HTTPException,
     json.JSONDecodeError,
+    UnicodeDecodeError,
     KeyError,
     IndexError,
     TypeError,
@@ -652,6 +653,24 @@ def tier_cells(tier, corpus_dir):
     names = tiers.get(tier) or tiers["B"]
     return {k: cells[k] for k in names}
 
+
+def parse_cell_filter(cells_arg, available_cells):
+    """Parse and validate comma-separated --cells names against available_cells."""
+    if not cells_arg:
+        return None
+    tokens = [tok.strip() for tok in cells_arg.split(",")]
+    if not tokens or any(not tok for tok in tokens):
+        raise BenchInputError(
+            f"invalid --cells value {cells_arg!r}: cell names must be non-empty"
+        )
+    unknown = sorted(set(tokens) - set(available_cells))
+    if unknown:
+        valid = ", ".join(available_cells)
+        raise BenchInputError(
+            f"unknown --cells: {', '.join(unknown)} (valid cells for tier: {valid})"
+        )
+    return set(tokens)
+
 # ---------------------------------------------------------------- speed
 
 def run_cell(name, prompt, max_tokens, n, key, url, model, expect_exact=None,
@@ -920,17 +939,33 @@ def main(argv=None):
     if args.retry_backoff < 0:
         print(f"error: --retry-backoff must be >= 0 (got {args.retry_backoff})", file=sys.stderr)
         return 1
+    if args.n < 1:
+        print(f"error: --n must be >= 1 (got {args.n})", file=sys.stderr)
+        return 1
+    if args.parity_items < 1:
+        print(f"error: --parity-items must be >= 1 (got {args.parity_items})", file=sys.stderr)
+        return 1
     path = args.out / "results.json"
 
+    cells = None
+    filt = None
     try:
+        if args.out.exists() and not args.out.is_dir():
+            raise BenchInputError(f"--out path is not a directory: {args.out}")
         out = load_results(path)
         if args.suite == "speed":
             validate_corpus_dir(args.corpus)
+            cells = tier_cells(args.tier, args.corpus)
+            filt = parse_cell_filter(args.cells, cells)
     except BenchInputError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
 
-    args.out.mkdir(parents=True, exist_ok=True)
+    try:
+        args.out.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        print(f"error: failed to create output directory {args.out}: {e}", file=sys.stderr)
+        return 1
     out.setdefault("schema", 1)
     out.setdefault("tool", "arc-b65-llm-bench/run_bench.py")
     out.setdefault("protocol", "xenithium-standard-v1")
@@ -946,8 +981,6 @@ def main(argv=None):
     session = HttpSession()
     try:
         if args.suite == "speed":
-            cells = tier_cells(args.tier, args.corpus)
-            filt = set(args.cells.split(",")) if args.cells else None
             for name, (prompt, mt, exact) in cells.items():
                 if filt and name not in filt:
                     continue
