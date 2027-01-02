@@ -10,6 +10,7 @@
   <style>
     :root {
       /* Default: 04 暖米纸感 (Warm Paper Editorial) */
+      color-scheme: light;
       --bg-page: #F6F1E7;
       --bg-surface: #FFFDF8;
       --bg-subtle: #EFE8DA;
@@ -22,6 +23,7 @@
       --text-main: #2A211A;
       --text-muted: #5E5144;
       --border: #DDD2BF;
+      --control-border: #877968;
       --card-shadow: 0 2px 6px rgba(58, 45, 36, 0.04), 0 10px 24px rgba(58, 45, 36, 0.045);
       --dual-bar: #3A2D24;
       --single-bar: #B04E2A;
@@ -445,12 +447,17 @@
     select, input[type="search"] {
       padding: 7px 12px;
       border-radius: 999px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--control-border);
       background: var(--bg-surface);
       color: var(--text-main);
       font-size: 0.83rem;
       font-family: inherit;
       transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+    }
+
+    input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
     }
 
     select:focus, input[type="search"]:focus {
@@ -863,7 +870,7 @@
       min-width: 220px;
       padding: 9px 12px;
       border-radius: 9px;
-      border: 1px solid var(--border);
+      border: 1px solid var(--control-border);
       background: var(--bg-subtle);
       color: var(--text-main);
       font-size: 0.86rem;
@@ -1274,6 +1281,18 @@
       -webkit-backdrop-filter: blur(14px);
     }
 
+    html[data-glass="ice"] select,
+    html[data-glass="ice"] input[type="search"],
+    html[data-glass="ice"] .prompt-toolbar input {
+      border-color: var(--control-border);
+    }
+
+    html[data-glass="ice"] select:focus,
+    html[data-glass="ice"] input[type="search"]:focus,
+    html[data-glass="ice"] .prompt-toolbar input:focus {
+      border-color: var(--secondary);
+    }
+
     html[data-glass="ice"] select option {
       background: #0C1522;
       color: #EEF6FF;
@@ -1656,6 +1675,8 @@
         textMain: "#2A211A",
         textMuted: "#5E5144",
         border: "#DDD2BF",
+        controlBorder: "#877968",
+        colorScheme: "light",
         dualBar: "#3A2D24",
         singleBar: "#B04E2A",
         focusRing: "#3A2D24"
@@ -1677,6 +1698,8 @@
         textMain: "#EEF6FF",
         textMuted: "#97B0C9",
         border: "#22364E",
+        controlBorder: "#6282A3",
+        colorScheme: "dark",
         dualBar: "#7CC4FA",
         singleBar: "#9FBAD3",
         focusRing: "#7CC4FA"
@@ -2073,6 +2096,8 @@
       root.setProperty("--text-main", p.textMain);
       root.setProperty("--text-muted", p.textMuted);
       root.setProperty("--border", p.border);
+      root.setProperty("--control-border", p.controlBorder);
+      root.setProperty("color-scheme", p.colorScheme || "light");
       root.setProperty("--dual-bar", p.dualBar);
       root.setProperty("--single-bar", p.singleBar);
       root.setProperty("--accent-soft", p.accentSoft || hexToRgba(p.accent, 0.14));
