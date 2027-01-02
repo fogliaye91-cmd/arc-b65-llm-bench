@@ -561,47 +561,81 @@ def timings(r):
 
 # ---------------------------------------------------------------- corpus / cells
 
-def validate_corpus_dir(corpus_dir):
-    """Verify corpus_dir exists, is a directory, and has at least one non-empty .md file."""
-    p = Path(corpus_dir)
-    if not p.exists():
-        raise BenchInputError(f"corpus directory does not exist: {p}")
-    if not p.is_dir():
-        raise BenchInputError(f"corpus path is not a directory: {p}")
-    md_files = sorted(p.rglob("*.md"))
-    if not md_files:
-        raise BenchInputError(f"corpus directory contains no .md files: {p}")
-    has_text = False
-    for f in md_files:
-        try:
-            if f.read_text(errors="replace").strip():
+class CorpusReader:
+    """Validate and incrementally cache sorted .md corpus reads on demand."""
+
+    def __init__(self, corpus_dir):
+        p = Path(corpus_dir)
+        if not p.exists():
+            raise BenchInputError(f"corpus directory does not exist: {p}")
+        if not p.is_dir():
+            raise BenchInputError(f"corpus path is not a directory: {p}")
+        md_files = sorted(p.rglob("*.md"))
+        if not md_files:
+            raise BenchInputError(f"corpus directory contains no .md files: {p}")
+        self.corpus_dir = corpus_dir
+        self._md_files = md_files
+        self._next_idx = 0
+        self._chunks = []
+        self._total_chars = 0
+        self._text_cache = {}
+        has_text = False
+        while self._next_idx < len(self._md_files):
+            if self._read_next().strip():
                 has_text = True
                 break
+        if not has_text:
+            raise BenchInputError(f"corpus directory has no non-empty .md files: {p}")
+
+    @property
+    def md_files(self):
+        return list(self._md_files)
+
+    def _read_next(self):
+        f = self._md_files[self._next_idx]
+        self._next_idx += 1
+        try:
+            t = f.read_text(errors="replace")
         except OSError as e:
             raise BenchInputError(f"failed to read corpus file {f}: {e}") from e
-    if not has_text:
-        raise BenchInputError(f"corpus directory has no non-empty .md files: {p}")
-    return md_files
+        if t:
+            self._chunks.append(t)
+            self._total_chars += len(t)
+        return t
+
+    def build_text(self, target_tokens):
+        """Assemble frozen corpus text until ~target_tokens (4 chars/token heuristic;
+        actual prompt_tokens come from the server usage, never from this estimate)."""
+        cached = self._text_cache.get(target_tokens)
+        if cached is not None:
+            return cached
+        need = target_tokens * 4
+        while self._total_chars < need and self._next_idx < len(self._md_files):
+            self._read_next()
+        buf, total = [], 0
+        for t in self._chunks:
+            buf.append(t)
+            total += len(t)
+            if total >= need:
+                break
+        text = "\n\n".join(buf)[:need]
+        if not text.strip():
+            raise BenchInputError(
+                f"corpus directory produced empty prompt text: {self.corpus_dir}"
+            )
+        self._text_cache[target_tokens] = text
+        return text
+
+
+def validate_corpus_dir(corpus_dir):
+    """Verify corpus_dir exists, is a directory, and has at least one non-empty .md file."""
+    return CorpusReader(corpus_dir).md_files
 
 
 def build_text(target_tokens, corpus_dir):
     """Assemble frozen corpus text until ~target_tokens (4 chars/token heuristic;
     actual prompt_tokens come from the server usage, never from this estimate)."""
-    md_files = validate_corpus_dir(corpus_dir)
-    need = target_tokens * 4
-    buf, total = [], 0
-    for f in md_files:
-        t = f.read_text(errors="replace")
-        if not t:
-            continue
-        buf.append(t)
-        total += len(t)
-        if total >= need:
-            break
-    text = "\n\n".join(buf)[:need]
-    if not text.strip():
-        raise BenchInputError(f"corpus directory produced empty prompt text: {corpus_dir}")
-    return text
+    return CorpusReader(corpus_dir).build_text(target_tokens)
 
 CODE_P = ("Write a complete Python implementation of an LRU cache with threading locks "
           "and benchmarks.")
@@ -610,47 +644,62 @@ REASON_P = ("A train travels 120 km at 60 km/h and returns 120 km at 40 km/h. Ex
 SUM_TAIL = "\n\nSummarize the above technical notes accurately in about 300 words."
 CONT_TAIL = "\n\nContinue with an in-depth technical discussion of cache eviction strategies."
 
-def tier_cells(tier, corpus_dir):
+_CELL_SPECS = {
+    # Tier A quick set (4 cells)
+    "p0_code_g1024": (CODE_P, 1024, None),
+    "p0_reasoning_g1024": (REASON_P, 1024, None),
+    "p8192_summarize_g512": ((8192, SUM_TAIL), 512, None),
+    "p27000_summarize_g512": ((27000, SUM_TAIL), 512, None),
+    "p131071_summarize_g512": ((131071, SUM_TAIL), 512, None),
+    # Tier B/C cold-input matrix (g1): prefill cells
+    "p512_g1": ((512, CONT_TAIL), 1, None),
+    "p2048_g1": ((2048, CONT_TAIL), 1, None),
+    "p4096_g1": ((4096, CONT_TAIL), 1, None),
+    "p8192_g1": ((8192, CONT_TAIL), 1, None),
+    "p131071_g1": ((131071, CONT_TAIL), 1, None),
+    # Tier B/C decode matrix (locked output length, short runs excluded)
+    "p512_g32": ((512, CONT_TAIL), 32, 32),
+    "p512_g128": ((512, CONT_TAIL), 128, 128),
+    "p512_g256": ((512, CONT_TAIL), 256, 256),
+    "p512_g512": ((512, CONT_TAIL), 512, 512),
+    "p8192_g32": ((8192, CONT_TAIL), 32, 32),
+    "p8192_g128": ((8192, CONT_TAIL), 128, 128),
+    "p8192_g256": ((8192, CONT_TAIL), 256, 256),
+    "p8192_g512": ((8192, CONT_TAIL), 512, 512),
+    "p131071_g128": ((131071, CONT_TAIL), 128, 128),
+}
+
+_TIERS = {
+    "A": ["p0_code_g1024", "p0_reasoning_g1024",
+          "p27000_summarize_g512", "p131071_summarize_g512"],
+    "B": ["p0_code_g1024", "p0_reasoning_g1024", "p8192_summarize_g512",
+          "p131071_summarize_g512",
+          "p512_g1", "p2048_g1", "p4096_g1", "p8192_g1", "p131071_g1",
+          "p512_g32", "p512_g128", "p512_g256", "p512_g512",
+          "p8192_g32", "p8192_g128", "p8192_g256", "p8192_g512",
+          "p131071_g128"],
+}
+
+
+def tier_cells(tier, corpus_dir, cells_filter=None, corpus_reader=None):
     """Return {name: (prompt, max_tokens, expect_exact_or_None)}."""
-    t = lambda tk: build_text(tk, corpus_dir)
-    long8, long27, long131 = t(8192), t(27000), t(131071)
-    p512, p2048, p4096 = t(512), t(2048), t(4096)
-    cells = {
-        # Tier A quick set (4 cells)
-        "p0_code_g1024": (CODE_P, 1024, None),
-        "p0_reasoning_g1024": (REASON_P, 1024, None),
-        "p27000_summarize_g512": (long27 + SUM_TAIL, 512, None),
-        "p131071_summarize_g512": (long131 + SUM_TAIL, 512, None),
-        # Tier B/C cold-input matrix (g1): prefill cells
-        "p512_g1": (p512 + CONT_TAIL, 1, None),
-        "p2048_g1": (p2048 + CONT_TAIL, 1, None),
-        "p4096_g1": (p4096 + CONT_TAIL, 1, None),
-        "p8192_g1": (long8 + CONT_TAIL, 1, None),
-        "p131071_g1": (long131 + CONT_TAIL, 1, None),
-        # Tier B/C decode matrix (locked output length, short runs excluded)
-        "p512_g32": (p512 + CONT_TAIL, 32, 32),
-        "p512_g128": (p512 + CONT_TAIL, 128, 128),
-        "p512_g256": (p512 + CONT_TAIL, 256, 256),
-        "p512_g512": (p512 + CONT_TAIL, 512, 512),
-        "p8192_g32": (long8 + CONT_TAIL, 32, 32),
-        "p8192_g128": (long8 + CONT_TAIL, 128, 128),
-        "p8192_g256": (long8 + CONT_TAIL, 256, 256),
-        "p8192_g512": (long8 + CONT_TAIL, 512, 512),
-        "p131071_g128": (long131 + CONT_TAIL, 128, 128),
-    }
-    tiers = {
-        "A": ["p0_code_g1024", "p0_reasoning_g1024",
-              "p27000_summarize_g512", "p131071_summarize_g512"],
-        "B": ["p0_code_g1024", "p0_reasoning_g1024", "p8192_summarize_g512",
-              "p131071_summarize_g512",
-              "p512_g1", "p2048_g1", "p4096_g1", "p8192_g1", "p131071_g1",
-              "p512_g32", "p512_g128", "p512_g256", "p512_g512",
-              "p8192_g32", "p8192_g128", "p8192_g256", "p8192_g512",
-              "p131071_g128"],
-    }
-    cells["p8192_summarize_g512"] = (long8 + SUM_TAIL, 512, None)
-    names = tiers.get(tier) or tiers["B"]
-    return {k: cells[k] for k in names}
+    names = _TIERS.get(tier) or _TIERS["B"]
+    if cells_filter is not None:
+        filt = set(cells_filter)
+        names = [k for k in names if k in filt]
+    reader = corpus_reader
+    out = {}
+    for name in names:
+        prompt_spec, max_tokens, expect_exact = _CELL_SPECS[name]
+        if isinstance(prompt_spec, tuple):
+            target_tokens, tail = prompt_spec
+            if reader is None:
+                reader = CorpusReader(corpus_dir)
+            prompt = reader.build_text(target_tokens) + tail
+        else:
+            prompt = prompt_spec
+        out[name] = (prompt, max_tokens, expect_exact)
+    return out
 
 # ---------------------------------------------------------------- speed
 
@@ -922,10 +971,11 @@ def main(argv=None):
         return 1
     path = args.out / "results.json"
 
+    corpus_reader = None
     try:
         out = load_results(path)
         if args.suite == "speed":
-            validate_corpus_dir(args.corpus)
+            corpus_reader = CorpusReader(args.corpus)
     except BenchInputError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -946,11 +996,14 @@ def main(argv=None):
     session = HttpSession()
     try:
         if args.suite == "speed":
-            cells = tier_cells(args.tier, args.corpus)
             filt = set(args.cells.split(",")) if args.cells else None
+            cells = tier_cells(
+                args.tier,
+                args.corpus,
+                cells_filter=filt,
+                corpus_reader=corpus_reader,
+            )
             for name, (prompt, mt, exact) in cells.items():
-                if filt and name not in filt:
-                    continue
                 print(f"cell {name}", flush=True)
                 cell = run_cell(
                     name, prompt, mt, args.n, key, args.url, args.model,
