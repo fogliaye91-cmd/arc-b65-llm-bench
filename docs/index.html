@@ -2055,6 +2055,94 @@
       return PALETTES.find(p => p.id === state.paletteId) || PALETTES[0];
     }
 
+    function getChartTheme(p) {
+      const isIce = p.id === "02";
+      const chartFont = isIce
+        ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif'
+        : '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+      const gridColor = isIce ? "rgba(186, 230, 253, 0.10)" : "rgba(115, 97, 78, 0.14)";
+      const tooltipStyle = isIce
+        ? { backgroundColor: "rgba(12, 21, 34, 0.94)", titleColor: "#EEF6FF", bodyColor: "#97B0C9", borderColor: "rgba(186, 230, 253, 0.24)", borderWidth: 1, padding: 10, cornerRadius: 10 }
+        : { backgroundColor: "rgba(255, 253, 248, 0.97)", titleColor: "#2A211A", bodyColor: "#5E5144", borderColor: "#DDD2BF", borderWidth: 1, padding: 10, cornerRadius: 10 };
+      return { isIce, chartFont, gridColor, tooltipStyle };
+    }
+
+    function updateChartPaletteColors(p) {
+      if (typeof Chart === "undefined") return;
+      const { isIce, chartFont, gridColor, tooltipStyle } = getChartTheme(p);
+
+      if (barCharts.length) {
+        barCharts.forEach(({ chart, gpuCounts }) => {
+          const ds = chart?.data?.datasets?.[0];
+          if (ds) {
+            ds.backgroundColor = gpuCounts.map(g => g === 2 ? p.dualBar : p.singleBar);
+          }
+          const tooltip = chart?.options?.plugins?.tooltip;
+          if (tooltip) {
+            Object.assign(tooltip, tooltipStyle);
+          }
+          const scales = chart?.options?.scales;
+          if (scales?.x) {
+            if (scales.x.grid) scales.x.grid.color = gridColor;
+            if (scales.x.ticks) {
+              scales.x.ticks.color = p.textMuted;
+              if (scales.x.ticks.font) scales.x.ticks.font.family = chartFont;
+            }
+          }
+          if (scales?.y?.ticks) {
+            scales.y.ticks.color = p.textMain;
+            if (scales.y.ticks.font) scales.y.ticks.font.family = chartFont;
+          }
+          if (typeof chart?.update === "function") chart.update("none");
+        });
+      } else {
+        const container = document.getElementById("modelCharts");
+        if (container && !container.children.length) {
+          renderBarChart();
+        }
+      }
+
+      if (lineChart) {
+        const datasets = lineChart.data?.datasets;
+        if (datasets?.[0]) {
+          datasets[0].borderColor = p.dualBar;
+          datasets[0].backgroundColor = hexToRgba(p.dualBar, isIce ? 0.10 : 0.06);
+          datasets[0].pointBackgroundColor = p.bgSurface;
+          datasets[0].pointBorderColor = p.dualBar;
+        }
+        if (datasets?.[1]) {
+          datasets[1].borderColor = p.singleBar;
+          datasets[1].backgroundColor = p.singleBar;
+          datasets[1].pointBackgroundColor = p.bgSurface;
+          datasets[1].pointBorderColor = p.singleBar;
+        }
+        const legendLabels = lineChart.options?.plugins?.legend?.labels;
+        if (legendLabels) {
+          legendLabels.color = p.textMain;
+          if (legendLabels.font) legendLabels.font.family = chartFont;
+        }
+        const tooltip = lineChart.options?.plugins?.tooltip;
+        if (tooltip) {
+          Object.assign(tooltip, tooltipStyle);
+        }
+        const scales = lineChart.options?.scales;
+        if (scales?.x?.ticks) {
+          scales.x.ticks.color = p.textMuted;
+          if (scales.x.ticks.font) scales.x.ticks.font.family = chartFont;
+        }
+        if (scales?.y) {
+          if (scales.y.grid) scales.y.grid.color = gridColor;
+          if (scales.y.ticks) {
+            scales.y.ticks.color = p.textMuted;
+            if (scales.y.ticks.font) scales.y.ticks.font.family = chartFont;
+          }
+        }
+        if (typeof lineChart.update === "function") lineChart.update("none");
+      } else {
+        renderLineChart();
+      }
+    }
+
     function applyPalette(id, { render = true } = {}) {
       const safeId = (id === "02" || id === "04") ? id : "04";
       state.paletteId = safeId;
@@ -2086,8 +2174,7 @@
 
       syncToggleGroup(document.getElementById("paletteBar"), btn => btn.dataset.id === safeId);
       if (render) {
-        renderBarChart();
-        renderLineChart();
+        updateChartPaletteColors(p);
       }
     }
 
@@ -2395,7 +2482,7 @@
       const rows = inputRows.filter(r => r[metricKey] !== null);
       const container = document.getElementById("modelCharts");
 
-      barCharts.forEach(c => c.destroy());
+      barCharts.forEach(({ chart }) => chart.destroy());
       barCharts = [];
       container.innerHTML = "";
 
@@ -2444,7 +2531,8 @@
         const shortEngine = e => e.replace("intel-arc-inference-server", "intel-arc").replace("xenithium-server", "xenithium");
         const labels = items.map(r => `${r.date.slice(5)} · ${r.gpu_count}× · ${shortEngine(r.engine)} · ${trData(r.version.split("(")[0].trim())}`);
         const values = items.map(r => r[metricKey]);
-        const colors = items.map(r => r.gpu_count === 2 ? p.dualBar : p.singleBar);
+        const gpuCounts = items.map(r => r.gpu_count);
+        const colors = gpuCounts.map(g => g === 2 ? p.dualBar : p.singleBar);
         const canvas = document.createElement("canvas");
         box.appendChild(canvas);
 
@@ -2481,53 +2569,49 @@
           rows: a11yRows
         });
 
-        if (hasChartJs) pendingCharts.push({ canvas, labels, values, colors, items });
+        if (hasChartJs) pendingCharts.push({ canvas, labels, values, colors, gpuCounts, items });
       });
       container.appendChild(frag);
 
       if (!hasChartJs) return;
-      const isIce = p.id === "02";
-      const chartFont = isIce
-        ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif'
-        : '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", sans-serif';
-      const gridColor = isIce ? "rgba(186, 230, 253, 0.10)" : "rgba(115, 97, 78, 0.14)";
-      const tooltipStyle = isIce
-        ? { backgroundColor: "rgba(12, 21, 34, 0.94)", titleColor: "#EEF6FF", bodyColor: "#97B0C9", borderColor: "rgba(186, 230, 253, 0.24)", borderWidth: 1, padding: 10, cornerRadius: 10 }
-        : { backgroundColor: "rgba(255, 253, 248, 0.97)", titleColor: "#2A211A", bodyColor: "#5E5144", borderColor: "#DDD2BF", borderWidth: 1, padding: 10, cornerRadius: 10 };
+      const { chartFont, gridColor, tooltipStyle } = getChartTheme(p);
 
-      pendingCharts.forEach(({ canvas, labels, values, colors, items }) => {
-        barCharts.push(new Chart(canvas, {
-          type: "bar",
-          data: {
-            labels,
-            datasets: [{ label: metricLabel, data: values, backgroundColor: colors, borderRadius: 6, borderSkipped: false, maxBarThickness: 18 }]
-          },
-          options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                ...tooltipStyle,
-                callbacks: {
-                  afterLabel: (context) => {
-                    const r = items[context.dataIndex];
-                    return [
-                      `${t("tipDate")}: ${r.date} | ${t("tipEngine")}: ${r.engine} ${trData(r.version)}`,
-                      `${t("tipQuant")}: ${trData(r.quant)}`,
-                      `${t("tipCtx")}: ${trData(r.max_tested_ctx)}`
-                    ];
+      pendingCharts.forEach(({ canvas, labels, values, colors, gpuCounts, items }) => {
+        barCharts.push({
+          gpuCounts,
+          chart: new Chart(canvas, {
+            type: "bar",
+            data: {
+              labels,
+              datasets: [{ label: metricLabel, data: values, backgroundColor: colors, borderRadius: 6, borderSkipped: false, maxBarThickness: 18 }]
+            },
+            options: {
+              indexAxis: "y",
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  ...tooltipStyle,
+                  callbacks: {
+                    afterLabel: (context) => {
+                      const r = items[context.dataIndex];
+                      return [
+                        `${t("tipDate")}: ${r.date} | ${t("tipEngine")}: ${r.engine} ${trData(r.version)}`,
+                        `${t("tipQuant")}: ${trData(r.quant)}`,
+                        `${t("tipCtx")}: ${trData(r.max_tested_ctx)}`
+                      ];
+                    }
                   }
                 }
+              },
+              scales: {
+                x: { border: { display: false }, grid: { color: gridColor }, ticks: { color: p.textMuted, font: { family: chartFont, size: 10.5 } } },
+                y: { border: { display: false }, grid: { display: false }, ticks: { color: p.textMain, font: { family: chartFont, size: 10.5, weight: "500" }, autoSkip: false } }
               }
-            },
-            scales: {
-              x: { border: { display: false }, grid: { color: gridColor }, ticks: { color: p.textMuted, font: { family: chartFont, size: 10.5 } } },
-              y: { border: { display: false }, grid: { display: false }, ticks: { color: p.textMain, font: { family: chartFont, size: 10.5, weight: "500" }, autoSkip: false } }
             }
-          }
-        }));
+          })
+        });
       });
     }
 
@@ -2617,14 +2701,7 @@
       chartBox.classList.remove("is-fallback");
       canvas.hidden = false;
 
-      const isIce = p.id === "02";
-      const chartFont = isIce
-        ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif'
-        : '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", sans-serif';
-      const gridColor = isIce ? "rgba(186, 230, 253, 0.10)" : "rgba(115, 97, 78, 0.14)";
-      const tooltipStyle = isIce
-        ? { backgroundColor: "rgba(12, 21, 34, 0.94)", titleColor: "#EEF6FF", bodyColor: "#97B0C9", borderColor: "rgba(186, 230, 253, 0.24)", borderWidth: 1, padding: 10, cornerRadius: 10 }
-        : { backgroundColor: "rgba(255, 253, 248, 0.97)", titleColor: "#2A211A", bodyColor: "#5E5144", borderColor: "#DDD2BF", borderWidth: 1, padding: 10, cornerRadius: 10 };
+      const { isIce, chartFont, gridColor, tooltipStyle } = getChartTheme(p);
 
       const ctx = canvas.getContext("2d");
       lineChart = new Chart(ctx, {

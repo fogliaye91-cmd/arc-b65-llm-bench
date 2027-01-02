@@ -286,6 +286,233 @@ class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
             finally:
                 browser.close()
 
+    def test_palette_switch_updates_charts_in_place_without_dom_rebuild(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed")
+
+        chart_stub = """
+        window.__chartStats = { created: 0, destroyed: 0, updates: [], instances: [] };
+        window.Chart = class {
+          constructor(target, config) {
+            this.target = target;
+            this.type = config.type;
+            this.data = config.data;
+            this.options = config.options;
+            this.updateModes = [];
+            this.destroyed = false;
+            window.__chartStats.created += 1;
+            window.__chartStats.instances.push(this);
+          }
+          update(mode) {
+            this.updateModes.push(mode);
+            window.__chartStats.updates.push({ type: this.type, mode });
+          }
+          destroy() {
+            this.destroyed = true;
+            window.__chartStats.destroyed += 1;
+          }
+        };
+        """
+
+        with _LocalDocsServer(DOCS_DIR) as srv, sync_playwright() as p:
+            browser = self._launch_browser(p)
+            try:
+                page = browser.new_page()
+                page_errors: list[str] = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.add_init_script(chart_stub)
+                page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort("failed"))
+
+                page.goto(srv.url, wait_until="networkidle")
+                self.assertEqual(page_errors, [])
+
+                initial = page.evaluate("""() => {
+                    window.__initialCards = [...document.querySelectorAll('.model-chart-card')];
+                    window.__initialCanvases = [...document.querySelectorAll('canvas')];
+                    return {
+                        created: window.__chartStats.created,
+                        destroyed: window.__chartStats.destroyed,
+                        cardCount: window.__initialCards.length,
+                        canvasCount: window.__initialCanvases.length,
+                        paletteIds: [...document.querySelectorAll('#paletteBar .palette-btn')].map(b => b.dataset.id),
+                    };
+                }""")
+                self.assertGreater(initial["cardCount"], 0)
+                self.assertEqual(initial["created"], initial["cardCount"] + 1)
+                self.assertEqual(initial["destroyed"], 0)
+                self.assertGreaterEqual(len(initial["paletteIds"]), 2)
+
+                # Switch through every palette and back to the first
+                switch_order = initial["paletteIds"][1:] + [initial["paletteIds"][0]]
+                expected_updates_per_chart = 0
+                for pid in switch_order:
+                    page.locator(f'#paletteBar .palette-btn[data-id="{pid}"]').click()
+                    expected_updates_per_chart += 1
+                    self.assertEqual(page_errors, [])
+
+                    check = page.evaluate("""(pid) => {
+                        const p = PALETTES.find(x => x.id === pid);
+                        const theme = getChartTheme(p);
+                        const cards = [...document.querySelectorAll('.model-chart-card')];
+                        const canvases = [...document.querySelectorAll('canvas')];
+                        const cardsIntact = cards.length === window.__initialCards.length
+                            && cards.every((el, i) => el === window.__initialCards[i]);
+                        const canvasesIntact = canvases.length === window.__initialCanvases.length
+                            && canvases.every((el, i) => el === window.__initialCanvases[i]);
+
+                        const barInstances = window.__chartStats.instances.filter(c => c.type === 'bar' && !c.destroyed);
+                        const lineInstances = window.__chartStats.instances.filter(c => c.type === 'line' && !c.destroyed);
+
+                        const barMismatches = [];
+                        for (const c of barInstances) {
+                            const ds = c.data.datasets[0];
+                            const expectedColors = c.data.labels.map(lbl => lbl.includes('2×') ? p.dualBar : p.singleBar);
+                            if (JSON.stringify(ds.backgroundColor) !== JSON.stringify(expectedColors)) {
+                                barMismatches.push('backgroundColor');
+                            }
+                            if (c.options.scales.x.grid.color !== theme.gridColor) barMismatches.push('x.grid.color');
+                            if (c.options.scales.x.ticks.color !== p.textMuted) barMismatches.push('x.ticks.color');
+                            if (c.options.scales.x.ticks.font.family !== theme.chartFont) barMismatches.push('x.ticks.font');
+                            if (c.options.scales.y.ticks.color !== p.textMain) barMismatches.push('y.ticks.color');
+                            if (c.options.scales.y.ticks.font.family !== theme.chartFont) barMismatches.push('y.ticks.font');
+                            if (c.options.plugins.tooltip.backgroundColor !== theme.tooltipStyle.backgroundColor) barMismatches.push('tooltip.bg');
+                            if (c.options.plugins.tooltip.titleColor !== theme.tooltipStyle.titleColor) barMismatches.push('tooltip.title');
+                            if (c.options.plugins.tooltip.bodyColor !== theme.tooltipStyle.bodyColor) barMismatches.push('tooltip.body');
+                            if (c.options.plugins.tooltip.borderColor !== theme.tooltipStyle.borderColor) barMismatches.push('tooltip.border');
+                            if (typeof c.options.plugins.tooltip.callbacks.afterLabel !== 'function') barMismatches.push('tooltip.callback');
+                        }
+
+                        const lineMismatches = [];
+                        const lc = lineInstances[0];
+                        if (!lc) {
+                            lineMismatches.push('missing-line-chart');
+                        } else {
+                            const ds0 = lc.data.datasets[0];
+                            const ds1 = lc.data.datasets[1];
+                            const expectedFill = hexToRgba(p.dualBar, theme.isIce ? 0.10 : 0.06);
+                            if (ds0.borderColor !== p.dualBar) lineMismatches.push('ds0.borderColor');
+                            if (ds0.backgroundColor !== expectedFill) lineMismatches.push('ds0.backgroundColor');
+                            if (ds0.pointBackgroundColor !== p.bgSurface) lineMismatches.push('ds0.pointBackgroundColor');
+                            if (ds0.pointBorderColor !== p.dualBar) lineMismatches.push('ds0.pointBorderColor');
+                            if (ds1.borderColor !== p.singleBar) lineMismatches.push('ds1.borderColor');
+                            if (ds1.backgroundColor !== p.singleBar) lineMismatches.push('ds1.backgroundColor');
+                            if (ds1.pointBackgroundColor !== p.bgSurface) lineMismatches.push('ds1.pointBackgroundColor');
+                            if (ds1.pointBorderColor !== p.singleBar) lineMismatches.push('ds1.pointBorderColor');
+                            if (lc.options.plugins.legend.labels.color !== p.textMain) lineMismatches.push('legend.color');
+                            if (lc.options.plugins.legend.labels.font.family !== theme.chartFont) lineMismatches.push('legend.font');
+                            if (lc.options.plugins.tooltip.backgroundColor !== theme.tooltipStyle.backgroundColor) lineMismatches.push('tooltip.bg');
+                            if (lc.options.plugins.tooltip.titleColor !== theme.tooltipStyle.titleColor) lineMismatches.push('tooltip.title');
+                            if (lc.options.plugins.tooltip.bodyColor !== theme.tooltipStyle.bodyColor) lineMismatches.push('tooltip.body');
+                            if (lc.options.plugins.tooltip.borderColor !== theme.tooltipStyle.borderColor) lineMismatches.push('tooltip.border');
+                            if (typeof lc.options.plugins.tooltip.callbacks.afterLabel !== 'function') lineMismatches.push('tooltip.callback');
+                            if (lc.options.scales.x.ticks.color !== p.textMuted) lineMismatches.push('x.ticks.color');
+                            if (lc.options.scales.x.ticks.font.family !== theme.chartFont) lineMismatches.push('x.ticks.font');
+                            if (lc.options.scales.y.grid.color !== theme.gridColor) lineMismatches.push('y.grid.color');
+                            if (lc.options.scales.y.ticks.color !== p.textMuted) lineMismatches.push('y.ticks.color');
+                            if (lc.options.scales.y.ticks.font.family !== theme.chartFont) lineMismatches.push('y.ticks.font');
+                        }
+
+                        const allModesNone = window.__chartStats.instances.every(
+                            c => c.updateModes.every(m => m === 'none')
+                        );
+                        const minUpdateCount = Math.min(...window.__chartStats.instances.map(c => c.updateModes.length));
+                        const maxUpdateCount = Math.max(...window.__chartStats.instances.map(c => c.updateModes.length));
+
+                        return {
+                            created: window.__chartStats.created,
+                            destroyed: window.__chartStats.destroyed,
+                            cardsIntact,
+                            canvasesIntact,
+                            barMismatches,
+                            lineMismatches,
+                            allModesNone,
+                            minUpdateCount,
+                            maxUpdateCount,
+                        };
+                    }""", pid)
+
+                    self.assertEqual(check["created"], initial["created"])
+                    self.assertEqual(check["destroyed"], 0)
+                    self.assertTrue(check["cardsIntact"])
+                    self.assertTrue(check["canvasesIntact"])
+                    self.assertEqual(check["barMismatches"], [])
+                    self.assertEqual(check["lineMismatches"], [])
+                    self.assertTrue(check["allModesNone"])
+                    self.assertEqual(check["minUpdateCount"], expected_updates_per_chart)
+                    self.assertEqual(check["maxUpdateCount"], expected_updates_per_chart)
+
+                # Zero-row filter edge case: #modelCharts shows noBarData notice and is not rebuilt on palette switch
+                page.locator("#searchInput").fill("__no_such_model_xyz__")
+                page.wait_for_function("() => document.querySelectorAll('.model-chart-card').length === 0", timeout=3000)
+                before_empty = page.evaluate("""() => {
+                    window.__emptyNotice = document.getElementById('modelCharts').firstElementChild;
+                    return {
+                        hasNotice: !!window.__emptyNotice,
+                        created: window.__chartStats.created,
+                        destroyed: window.__chartStats.destroyed,
+                    };
+                }""")
+                self.assertTrue(before_empty["hasNotice"])
+
+                page.locator(f'#paletteBar .palette-btn[data-id="{initial["paletteIds"][1]}"]').click()
+                after_empty = page.evaluate("""() => ({
+                    noticeIntact: document.getElementById('modelCharts').firstElementChild === window.__emptyNotice,
+                    created: window.__chartStats.created,
+                    destroyed: window.__chartStats.destroyed,
+                })""")
+                self.assertEqual(page_errors, [])
+                self.assertTrue(after_empty["noticeIntact"])
+                self.assertEqual(after_empty["created"], before_empty["created"])
+                self.assertEqual(after_empty["destroyed"], before_empty["destroyed"])
+            finally:
+                browser.close()
+
+    def test_palette_switch_offline_without_chartjs(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed")
+
+        with _LocalDocsServer(DOCS_DIR) as srv, sync_playwright() as p:
+            browser = self._launch_browser(p)
+            try:
+                page = browser.new_page()
+                page_errors: list[str] = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort("failed"))
+
+                page.goto(srv.url, wait_until="networkidle")
+                self.assertEqual(page_errors, [])
+
+                palette_ids = page.evaluate(
+                    "() => [...document.querySelectorAll('#paletteBar .palette-btn')].map(b => b.dataset.id)"
+                )
+                for pid in palette_ids:
+                    page.locator(f'#paletteBar .palette-btn[data-id="{pid}"]').click()
+                    state = page.evaluate("""(pid) => {
+                        const p = PALETTES.find(x => x.id === pid);
+                        const root = document.documentElement.style;
+                        return {
+                            bgPage: root.getPropertyValue('--bg-page').trim(),
+                            dualBar: root.getPropertyValue('--dual-bar').trim(),
+                            expectedBg: p.bgPage,
+                            expectedDual: p.dualBar,
+                            glass: document.documentElement.dataset.glass || null,
+                            barFallbackVisible: !!document.querySelector('#modelCharts .chart-fallback'),
+                            trendFallbackVisible: !!document.querySelector('.chart-box .chart-fallback'),
+                        };
+                    }""", pid)
+                    self.assertEqual(page_errors, [])
+                    self.assertEqual(state["bgPage"], state["expectedBg"])
+                    self.assertEqual(state["dualBar"], state["expectedDual"])
+                    self.assertEqual(state["glass"], "ice" if pid == "02" else None)
+                    self.assertTrue(state["barFallbackVisible"])
+                    self.assertTrue(state["trendFallbackVisible"])
+            finally:
+                browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()
