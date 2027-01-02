@@ -3,9 +3,12 @@
 
 from __future__ import annotations
 
+import base64
 import functools
+import hashlib
 import http.server
 import os
+import re
 import threading
 import unittest
 from html.parser import HTMLParser
@@ -82,13 +85,20 @@ class TestHeadScriptMarkup(unittest.TestCase):
 
         chart_scripts = [s for s in parser.head_scripts if "chart.js@4.4.4" in (s.get("src") or "")]
         self.assertEqual(len(chart_scripts), 1)
-        self.assertIn("defer", chart_scripts[0])
+        self.assertIn("async", chart_scripts[0])
+        self.assertNotIn("defer", chart_scripts[0])
+        self.assertEqual((chart_scripts[0].get("id") or "").strip(), "chartjsScript")
         self.assertTrue((chart_scripts[0].get("integrity") or "").startswith("sha384-"))
         self.assertEqual((chart_scripts[0].get("crossorigin") or "").lower(), "anonymous")
 
         data_scripts = [s for s in parser.head_scripts if (s.get("src") or "").strip() == "assets/data.js"]
         self.assertEqual(len(data_scripts), 1)
         self.assertIn("defer", data_scripts[0])
+        self.assertLess(
+            parser.head_scripts.index(data_scripts[0]),
+            parser.head_scripts.index(chart_scripts[0]),
+            "assets/data.js must appear before Chart.js in <head>",
+        )
 
 
 class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
@@ -220,6 +230,100 @@ class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
                 page.locator(".prompt-item").first.wait_for(state="visible", timeout=5000)
                 self.assertEqual(page.locator(".prompt-item").count(), 102)
                 self.assertEqual(page_errors, [])
+            finally:
+                browser.close()
+
+    def test_cdn_stall_boots_immediately_and_hydrates_charts_on_load(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed")
+
+        stub_chart_js = (
+            "window.__chartHydrationCalls = [];\n"
+            "window.Chart = class {\n"
+            "  constructor(target, cfg) {\n"
+            "    window.__chartHydrationCalls.push(cfg && cfg.type ? cfg.type : 'unknown');\n"
+            "  }\n"
+            "  destroy() {}\n"
+            "};\n"
+        )
+        stub_sri = "sha384-" + base64.b64encode(
+            hashlib.sha384(stub_chart_js.encode("utf-8")).digest()
+        ).decode("ascii")
+
+        with _LocalDocsServer(DOCS_DIR) as srv, sync_playwright() as p:
+            browser = self._launch_browser(p)
+            try:
+                page = browser.new_page()
+                page_errors: list[str] = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+
+                # Rewrite only the SRI hash on the served HTML so the offline stub passes Chromium SRI
+                def _serve_index_with_stub_sri(route):
+                    html = INDEX_HTML.read_text(encoding="utf-8")
+                    patched, count = re.subn(
+                        r'integrity="sha384-[^"]+"',
+                        f'integrity="{stub_sri}"',
+                        html,
+                        count=1,
+                    )
+                    self.assertEqual(count, 1)
+                    route.fulfill(
+                        status=200,
+                        content_type="text/html; charset=utf-8",
+                        body=patched,
+                    )
+
+                held_cdn_routes = []
+                page.route("**/index.html", _serve_index_with_stub_sri)
+                page.route("https://cdn.jsdelivr.net/**", lambda route: held_cdn_routes.append(route))
+
+                # Navigate with domcontentloaded: must complete while CDN request is still stalled
+                page.goto(srv.url, wait_until="domcontentloaded", timeout=5000)
+
+                self.assertEqual(page_errors, [])
+                self.assertEqual(len(held_cdn_routes), 1, "CDN request should still be pending")
+                self.assertEqual(page.evaluate("typeof Chart"), "undefined")
+                self.assertNotEqual(page.locator("#kpiMaxDecode").inner_text().strip(), "—")
+                self.assertGreater(page.locator("#tableBody tr").count(), 0)
+                self.assertEqual(page.locator("#modelCharts .chart-fallback").count(), 1)
+                self.assertEqual(page.locator(".chart-box .chart-fallback").count(), 1)
+
+                # Controls are immediately interactive during the CDN stall
+                page.locator('.lang-btn[data-lang="en"]').click()
+                self.assertIn(
+                    "Chart library unavailable",
+                    page.locator("#modelCharts .chart-fallback").inner_text(),
+                )
+                self.assertIn(
+                    "Chart library unavailable",
+                    page.locator(".chart-box .chart-fallback").inner_text(),
+                )
+
+                # Release the stalled CDN response and verify asynchronous chart hydration
+                held_cdn_routes[0].fulfill(
+                    status=200,
+                    content_type="application/javascript",
+                    headers={"Access-Control-Allow-Origin": "*"},
+                    body=stub_chart_js,
+                )
+
+                page.wait_for_function(
+                    "() => typeof Chart === 'function' && document.querySelectorAll('.chart-fallback').length === 0",
+                    timeout=5000,
+                )
+
+                self.assertEqual(page_errors, [])
+                self.assertEqual(page.locator("#modelCharts .chart-fallback").count(), 0)
+                self.assertEqual(page.locator(".chart-box .chart-fallback").count(), 0)
+                self.assertFalse(page.locator("#lineChart").is_hidden())
+                self.assertGreater(page.locator("#modelCharts .model-chart-box").count(), 0)
+                self.assertFalse(page.locator("#modelCharts .model-chart-box").first.is_hidden())
+
+                calls = page.evaluate("window.__chartHydrationCalls")
+                self.assertIn("bar", calls)
+                self.assertEqual(calls.count("line"), 1, f"Expected single line chart hydration, got {calls}")
             finally:
                 browser.close()
 
