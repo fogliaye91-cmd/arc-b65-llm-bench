@@ -2,7 +2,7 @@
 """Validate repository scripts, JSON data, fixture checksums, and generated site assets.
 
 Checks performed (pure Python 3 standard library only):
-  1. Compile all harness/*.py files with py_compile.
+  1. Compile all harness/*.py and tests/*.py files with py_compile.
   2. Parse every .json file across data/, fixtures/, profiles/, prompts/, and results/.
   3. Validate core JSON structures (including legacy results.json formats).
   4. Verify every SHA-256 checksum listed in fixtures/SHA256SUMS using hashlib.
@@ -21,6 +21,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+PY_COMPILE_DIRS = ("harness", "tests")
 JSON_DIRS = ("data", "fixtures", "profiles", "prompts", "results")
 SUMMARY_REQUIRED_FIELDS = ("date", "model", "engine", "version", "gpu_count")
 DIORAMA_REQUIRED_FIELDS = (
@@ -64,14 +65,18 @@ def is_pos_int(value: object) -> bool:
 
 
 def check_py_compile(root: Path) -> tuple[int, list[str]]:
-    harness_dir = root / "harness"
     errors: list[str] = []
-    if not harness_dir.is_dir():
-        return 0, [f"{relpath(harness_dir, root)}: directory not found"]
-
-    py_files = sorted(harness_dir.glob("*.py"))
-    if not py_files:
-        return 0, [f"{relpath(harness_dir, root)}: no Python files found"]
+    py_files: list[Path] = []
+    for dirname in PY_COMPILE_DIRS:
+        target_dir = root / dirname
+        if not target_dir.is_dir():
+            errors.append(f"{relpath(target_dir, root)}: directory not found")
+            continue
+        dir_py_files = sorted(target_dir.glob("*.py"))
+        if not dir_py_files:
+            errors.append(f"{relpath(target_dir, root)}: no Python files found")
+            continue
+        py_files.extend(dir_py_files)
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp_path = Path(tmpdir)
@@ -496,7 +501,7 @@ def main(argv: list[str] | None = None) -> int:
         all_errors.extend(py_errors)
         print(f"[FAIL] py_compile: {len(py_errors)} error(s) across {py_count} script(s)")
     else:
-        print(f"[OK]   py_compile: {py_count} harness script(s) compiled cleanly")
+        print(f"[OK]   py_compile: {py_count} harness and test script(s) compiled cleanly")
 
     parsed_json, json_errors = parse_all_json(root)
     if json_errors:
