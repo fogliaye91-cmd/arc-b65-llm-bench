@@ -9,41 +9,68 @@
   <script defer src="assets/data.js"></script>
   <style>
     :root {
-      /* Default: 04 极简冷峻聚焦 */
-      --bg-page: #F4F7FA;
-      --bg-surface: #FFFFFF;
-      --bg-subtle: #E8F0F6;
-      --primary: #D2E2EE;      /* 60% 主色 */
-      --secondary: #15294A;    /* 30% 辅色 */
-      --secondary-text: #15294A;
-      --on-secondary: #FFFFFF;
-      --accent: #FF2414;       /* 10% 强调色 */
-      --accent-text: #B51509;
-      --text-main: #0F1E33;
-      --text-muted: #3B4F66;
-      --border: #CBD6E2;
-      --card-shadow: 0 2px 10px rgba(21, 41, 74, 0.06);
-      --dual-bar: #15294A;
-      --single-bar: #476E96;
-      --accent-soft: rgba(255, 36, 20, 0.12);
-      --focus-ring: #15294A;
+      /* Default: 04 暖米纸感 (Warm Paper Editorial) */
+      --bg-page: #F6F1E7;
+      --bg-surface: #FFFDF8;
+      --bg-subtle: #EFE8DA;
+      --primary: #EFE7D8;      /* 60% 暖棉纸底色调 */
+      --secondary: #3A2D24;    /* 30% 温润胡桃炭棕 */
+      --secondary-text: #3A2D24;
+      --on-secondary: #FDFBF6;
+      --accent: #C45B35;       /* 10% 暖陶土点缀 */
+      --accent-text: #9E3E1D;
+      --text-main: #2A211A;
+      --text-muted: #5E5144;
+      --border: #DDD2BF;
+      --card-shadow: 0 2px 6px rgba(58, 45, 36, 0.04), 0 10px 24px rgba(58, 45, 36, 0.045);
+      --dual-bar: #3A2D24;
+      --single-bar: #B04E2A;
+      --accent-soft: rgba(196, 91, 53, 0.11);
+      --focus-ring: #3A2D24;
+      --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, "Songti SC", "Noto Serif CJK SC", "STSong", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+      --shadow-lab: 0 2px 6px rgba(58, 45, 36, 0.04), 0 10px 24px rgba(58, 45, 36, 0.045);
+      --shadow-lab-hover: 0 6px 14px rgba(58, 45, 36, 0.068), 0 16px 32px rgba(58, 45, 36, 0.068);
+      --ease: cubic-bezier(0.2, 0, 0, 1);
     }
 
     * { box-sizing: border-box; }
 
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-      background: linear-gradient(180deg, var(--primary) 0%, var(--bg-page) 340px);
+      font-family: var(--font-sans);
+      background-color: var(--bg-page);
+      background-image:
+        radial-gradient(58% 44% at 12% 0%, var(--accent-soft), transparent 68%),
+        radial-gradient(color-mix(in srgb, var(--border) 78%, transparent) 1.15px, transparent 1.15px);
+      background-size: 100% 100%, 22px 22px;
+      background-attachment: fixed;
       color: var(--text-main);
       line-height: 1.5;
       min-height: 100vh;
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
 
     .container {
-      max-width: 1280px;
+      max-width: 1320px;
       margin: 0 auto;
-      padding: 24px 20px 64px;
+      padding: 20px 22px 64px;
+    }
+
+    a {
+      text-underline-position: from-font;
+      text-decoration-thickness: from-font;
+    }
+
+    h1, h2, h3, .panel-title {
+      text-wrap: balance;
+    }
+
+    .subtitle, .panel-subtitle, .footer-note, .chart-fallback, .prompt-body {
+      text-wrap: pretty;
     }
 
     /* Skip Link */
@@ -72,43 +99,115 @@
       outline: none;
     }
 
-    /* Header */
+    /* Editorial Masthead Header (Warm Paper Stationery) */
     header {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 24px 16px;
+      box-shadow: var(--shadow-lab);
+      margin-bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .masthead-top {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      margin-bottom: 20px;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-group {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
 
     .title-group h1 {
-      margin: 0 0 6px;
-      font-size: 1.75rem;
-      font-weight: 800;
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.42rem, 2.2vw, 1.8rem);
+      font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--secondary-text);
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 10px;
+      line-height: 1.15;
     }
 
     .title-dot {
       display: inline-block;
-      width: 12px;
-      height: 12px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
       background: var(--accent);
-      box-shadow: 0 0 0 4px var(--accent-soft);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+      flex-shrink: 0;
+      animation: lab-pulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes lab-pulse {
+      0%, 100% { box-shadow: 0 0 0 3px var(--accent-soft); }
+      50% { box-shadow: 0 0 0 6px transparent; }
+    }
+
+    .masthead-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .spec-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .spec-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-main);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3.5px 10px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .spec-chip svg {
+      color: var(--secondary-text);
+      flex-shrink: 0;
+    }
+
+    .spec-chip.tier {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: color-mix(in srgb, var(--accent) 30%, transparent);
     }
 
     .subtitle {
       margin: 0;
-      font-size: 0.92rem;
+      font-size: 0.8rem;
       color: var(--text-muted);
+      line-height: 1.45;
     }
 
-    /* Language Switch */
+    /* Language Switch & Palette Dock (Warm Paper Full Pills) */
     .header-tools {
       display: flex;
       flex-wrap: wrap;
@@ -119,7 +218,7 @@
       display: inline-flex;
       background: var(--bg-subtle);
       border: 1px solid var(--border);
-      border-radius: 10px;
+      border-radius: 999px;
       padding: 3px;
       gap: 2px;
     }
@@ -128,91 +227,138 @@
       background: transparent;
       color: var(--text-muted);
       font-size: 0.78rem;
-      font-weight: 700;
-      padding: 5px 10px;
-      border-radius: 7px;
+      font-weight: 650;
+      padding: 5px 12px;
+      border-radius: 999px;
       cursor: pointer;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
+    .lang-btn:hover { color: var(--text-main); }
     .lang-btn.active {
       background: var(--secondary);
       color: var(--on-secondary);
+      box-shadow: 0 2px 6px rgba(45, 38, 28, 0.14);
     }
 
-    /* Palette Switcher */
+    /* Palette Switcher (2-Theme Unified Pill Toggle: 暖米纸感 | 冰感毛玻璃) */
     .palette-bar {
-      display: flex;
-      flex-wrap: wrap;
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
-      background: var(--bg-surface);
+      gap: 2px;
+      background: var(--bg-subtle);
       border: 1px solid var(--border);
-      padding: 6px 8px;
-      border-radius: 12px;
-      box-shadow: var(--card-shadow);
+      padding: 3px;
+      border-radius: 999px;
     }
 
     .palette-btn {
       display: inline-flex;
       align-items: center;
-      padding: 2px;
-      border-radius: 8px;
-      border: 2px solid transparent;
+      gap: 5px;
+      border: 1px solid transparent;
       background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 650;
+      padding: 5px 12px;
+      border-radius: 999px;
       cursor: pointer;
-      transition: transform 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+    }
+
+    .palette-btn svg {
+      flex-shrink: 0;
     }
 
     .palette-btn:hover {
-      transform: translateY(-1px);
-      border-color: var(--text-muted);
+      color: var(--text-main);
     }
 
     .palette-btn.active {
-      border-color: var(--secondary);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+      background: var(--secondary);
+      color: var(--on-secondary);
+      box-shadow: 0 2px 6px rgba(58, 45, 36, 0.14);
     }
 
-    .swatches {
-      display: inline-flex;
-      border-radius: 5px;
-      overflow: hidden;
-      border: 1px solid rgba(0,0,0,0.15);
-    }
-
-    .swatches span {
-      display: block;
-      width: 16px;
-      height: 16px;
-    }
-
-    /* KPI Strip */
+    /* KPI Bento Strip */
     .kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 14px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 1020px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+      .kpi-grid { grid-template-columns: 1fr; }
     }
 
     .kpi-card {
       background: var(--bg-surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 16px;
-      box-shadow: var(--card-shadow);
+      border-radius: 16px;
+      padding: 18px 20px 16px;
+      box-shadow: var(--shadow-lab);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+      transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), border-color 160ms var(--ease);
+    }
+
+    .kpi-card.kpi-featured {
+      border-color: var(--border);
+    }
+
+    .kpi-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-lab-hover);
+    }
+
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .kpi-ico {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-subtle);
+      color: var(--secondary-text);
+      flex-shrink: 0;
+    }
+
+    .kpi-card.kpi-featured .kpi-ico {
+      background: var(--accent-soft);
+      color: var(--accent-text);
     }
 
     .kpi-label {
       font-size: 0.78rem;
       color: var(--text-muted);
-      font-weight: 600;
-      margin-bottom: 4px;
+      font-weight: 650;
+      margin: 0;
     }
 
     .kpi-value {
-      font-size: 1.55rem;
-      font-weight: 800;
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 2.2vw, 1.92rem);
+      font-weight: 700;
       color: var(--secondary-text);
-      letter-spacing: -0.02em;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      font-variant-numeric: tabular-nums;
     }
 
     .kpi-value.accent {
@@ -222,66 +368,89 @@
     .kpi-sub {
       font-size: 0.76rem;
       color: var(--text-muted);
-      margin-top: 2px;
+      margin: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
 
-    /* Controls */
+    /* Controls (Warm Paper Full Pills) */
     .controls-card {
       background: var(--bg-surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px 18px;
+      border-radius: 16px;
+      padding: 12px 16px;
       margin-bottom: 18px;
-      box-shadow: var(--card-shadow);
+      box-shadow: var(--shadow-lab);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
     }
 
     .control-group {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
     }
 
     .segmented {
       display: inline-flex;
       background: var(--bg-subtle);
-      border-radius: 10px;
+      border-radius: 999px;
       padding: 3px;
       border: 1px solid var(--border);
+      gap: 2px;
     }
 
     .seg-btn {
       border: none;
       background: transparent;
       color: var(--text-muted);
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 600;
       padding: 6px 13px;
-      border-radius: 7px;
+      border-radius: 999px;
       cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      white-space: nowrap;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
+
+    .seg-btn:hover { color: var(--text-main); }
 
     .seg-btn.active {
       background: var(--secondary);
       color: var(--on-secondary);
+      box-shadow: 0 2px 6px rgba(45, 38, 28, 0.14);
+    }
+
+    .search-field {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .search-field svg {
+      position: absolute;
+      left: 11px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+    .search-field input[type="search"] {
+      padding-left: 33px;
+      min-width: 210px;
     }
 
     select, input[type="search"] {
-      padding: 7px 11px;
-      border-radius: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--bg-surface);
       color: var(--text-main);
-      font-size: 0.84rem;
+      font-size: 0.83rem;
+      font-family: inherit;
+      transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
 
     select:focus, input[type="search"]:focus {
@@ -292,7 +461,7 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       font-weight: 600;
       color: var(--text-main);
       cursor: pointer;
@@ -308,12 +477,13 @@
     /* Charts Layout */
     .charts-grid {
       display: grid;
-      grid-template-columns: 1.45fr 1fr;
+      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 1fr);
       gap: 16px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
+      align-items: stretch;
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 980px) {
       .charts-grid {
         grid-template-columns: 1fr;
       }
@@ -322,9 +492,109 @@
     .panel {
       background: var(--bg-surface);
       border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow-lab);
+      min-width: 0;
+    }
+
+    /* Hardware Rig & Dual-vs-Single Scaling Insights Card */
+    .rig-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .scaling-callout {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 17px;
       border-radius: 14px;
-      padding: 18px;
-      box-shadow: var(--card-shadow);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+    .scaling-label {
+      font-size: 0.76rem;
+      font-weight: 650;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .scaling-value {
+      font-family: var(--font-display);
+      font-size: 1.85rem;
+      font-weight: 700;
+      color: var(--secondary-text);
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+    }
+    .scaling-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .scaling-pills {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: flex-end;
+    }
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      font-weight: 650;
+      color: var(--text-main);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .rig-kv {
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+    }
+    .rig-kv-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 2px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .rig-kv-row:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+    .rig-kv dt {
+      color: var(--text-muted);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .rig-kv dd {
+      margin: 0;
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 0.79rem;
+      color: var(--text-main);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .rig-note {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+      line-height: 1.45;
     }
 
     .panel-header {
@@ -338,8 +608,10 @@
 
     .panel-title {
       margin: 0;
-      font-size: 1rem;
+      font-family: var(--font-display);
+      font-size: 1.08rem;
       font-weight: 700;
+      letter-spacing: -0.01em;
       color: var(--secondary-text);
     }
 
@@ -387,7 +659,8 @@
     /* Table */
     .table-wrap {
       overflow-x: auto;
-      border-radius: 10px;
+      overscroll-behavior-x: contain;
+      border-radius: 11px;
       border: 1px solid var(--border);
     }
 
@@ -455,7 +728,7 @@
     }
 
     tbody tr:hover {
-      background: rgba(128, 128, 128, 0.05);
+      background: color-mix(in srgb, var(--primary) 42%, transparent);
     }
 
     .num {
@@ -466,9 +739,9 @@
 
     .badge {
       display: inline-block;
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-size: 0.74rem;
+      padding: 2.5px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
       font-weight: 700;
       white-space: nowrap;
     }
@@ -479,14 +752,14 @@
     }
 
     .badge-single {
-      background: var(--primary);
+      background: var(--bg-subtle);
       color: var(--secondary-text);
-      border: 1px solid var(--secondary-text);
+      border: 1px solid var(--border);
     }
 
     .badge-unmeasured {
-      background: #EEF2F6;
-      color: #52606D;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
     }
 
     .badge-star {
@@ -496,19 +769,23 @@
     }
 
     .action-btn {
-      padding: 6px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--secondary-text);
-      background: var(--bg-surface);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
       color: var(--secondary-text);
       font-size: 0.8rem;
-      font-weight: 600;
+      font-weight: 650;
       cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      transition: background-color 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
     }
 
     .action-btn:hover {
       background: var(--secondary);
+      border-color: var(--secondary);
       color: var(--on-secondary);
     }
 
@@ -531,27 +808,39 @@
       font-size: 0.82em;
     }
 
-    /* Page Tabs */
+    /* Page Tabs (Floating Warm Pill Dock matching :8896) */
     .page-tabs {
-      display: flex;
-      gap: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       margin-bottom: 18px;
-      border-bottom: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 4px rgba(45, 38, 28, 0.04);
     }
     .page-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       border: none;
       background: transparent;
       color: var(--text-muted);
-      padding: 10px 18px;
-      font-size: 0.92rem;
-      font-weight: 700;
+      padding: 8px 18px;
+      font-size: 0.88rem;
+      font-weight: 650;
       cursor: pointer;
-      border-bottom: 2.5px solid transparent;
-      margin-bottom: -1px;
-      transition: color 0.15s, border-color 0.15s;
+      border-radius: 999px;
+      transition: color 150ms var(--ease), background-color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
+    .page-tab svg { flex-shrink: 0; }
     .page-tab:hover { color: var(--text-main); }
-    .page-tab.active { color: var(--secondary-text); border-bottom-color: var(--secondary-text); }
+    .page-tab.active {
+      color: var(--on-secondary);
+      background: var(--secondary);
+      box-shadow: 0 2px 8px rgba(45, 38, 28, 0.14);
+    }
 
     /* Prompt Library */
     .prompt-rule {
@@ -593,6 +882,7 @@
     .prompt-list {
       max-height: 620px;
       overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 6px;
       border-right: 1px solid var(--border);
       background: var(--bg-subtle);
@@ -643,8 +933,8 @@
     }
     .prompt-diff.d-普通 { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
     .prompt-diff.d-困难 { background: var(--secondary); color: var(--on-secondary); border-color: transparent; }
-    .prompt-detail { padding: 20px 24px 28px; max-height: 620px; overflow-y: auto; min-width: 0; }
-    .prompt-detail h3 { margin: 0 0 10px; font-size: 1.35rem; color: var(--secondary-text); overflow-wrap: anywhere; }
+    .prompt-detail { padding: 20px 24px 28px; max-height: 620px; overflow-y: auto; overscroll-behavior: contain; min-width: 0; }
+    .prompt-detail h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 1.38rem; font-weight: 700; color: var(--secondary-text); overflow-wrap: anywhere; }
     .prompt-meta { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
     .prompt-meta span {
       font-size: 0.75rem;
@@ -704,29 +994,44 @@
     .prompt-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
     [hidden] { display: none !important; }
 
-    /* Per-model bar charts */
+    /* Per-model bar charts (Ivory Stationery Cards) */
     .model-charts {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
       gap: 14px;
     }
     .model-chart-card {
       border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--bg-subtle);
-      padding: 12px 14px 14px;
+      border-radius: 14px;
+      background: var(--bg-surface);
+      padding: 15px 17px 14px;
       min-width: 0;
+      box-shadow: 0 1px 4px rgba(45, 38, 28, 0.03);
+      transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+    }
+    .model-chart-card:hover {
+      box-shadow: var(--shadow-lab);
     }
     .model-chart-head {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      align-items: baseline;
+      align-items: center;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }
-    .model-chart-head strong { color: var(--secondary-text); font-size: 0.92rem; }
-    .model-chart-head span { font-size: 0.74rem; color: var(--text-muted); }
+    .model-chart-head strong { font-family: var(--font-display); color: var(--secondary-text); font-size: 0.98rem; font-weight: 700; letter-spacing: -0.01em; }
+    .model-chart-head span {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-variant-numeric: tabular-nums;
+    }
     .model-chart-box { position: relative; width: 100%; }
 
     /* Visually hidden utility (chart fallbacks & accessible form labels) */
@@ -818,6 +1123,43 @@
       .prompt-rule { width: 100%; }
     }
 
+    /* Jakub Micro-Craft: Tactile Press, Touch Hover Gating, Mobile 16px Inputs & Reduced Motion */
+    button, a, .page-tab, .seg-btn, .lang-btn, .palette-btn, .action-btn, .prompt-item, .prompt-actions button {
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:active:not(:disabled),
+    .page-tab:active:not(:disabled),
+    .seg-btn:active:not(:disabled),
+    .lang-btn:active:not(:disabled),
+    .palette-btn:active:not(:disabled),
+    .action-btn:active:not(:disabled),
+    .prompt-actions button:active:not(:disabled) {
+      transform: scale(0.96);
+      transition: transform 150ms ease-out;
+    }
+    @media (hover: none) {
+      .kpi-card:hover,
+      .palette-btn:hover {
+        transform: none;
+      }
+    }
+    @media (max-width: 768px) {
+      .container { padding: 14px 14px 48px; }
+      header { padding: 14px; }
+      .search-field, .search-field input[type="search"] { width: 100%; min-width: 0; }
+      select, input[type="search"], .prompt-toolbar input { font-size: 16px; }
+      .scaling-pills { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .title-dot { animation: none !important; }
+    }
+
     /* Shared keyboard focus-visible indicator (WCAG 2.2 SC 2.4.7 / C40) */
     a:not(.skip-link):focus-visible,
     button:focus-visible,
@@ -861,51 +1203,261 @@
         outline-offset: 2px;
       }
     }
+
+    /* === Minimalist Ice Frosted Glass Dark Mode (Palette 02) === */
+    html[data-glass="ice"] {
+      --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+    }
+
+    html[data-glass="ice"] body {
+      background-color: #060B12;
+      background-image:
+        radial-gradient(56% 42% at 14% -4%, rgba(124, 196, 250, 0.16), transparent 64%),
+        radial-gradient(48% 36% at 88% 6%, rgba(224, 242, 254, 0.08), transparent 62%),
+        radial-gradient(50% 42% at 52% 102%, rgba(103, 198, 248, 0.075), transparent 64%),
+        radial-gradient(rgba(186, 230, 253, 0.08) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+      background-attachment: fixed;
+    }
+
+    html[data-glass="ice"] h1,
+    html[data-glass="ice"] .panel-title,
+    html[data-glass="ice"] .model-chart-head strong,
+    html[data-glass="ice"] .prompt-detail h3,
+    html[data-glass="ice"] .kpi-value,
+    html[data-glass="ice"] .scaling-value {
+      font-weight: 600;
+      letter-spacing: -0.025em;
+    }
+
+    html[data-glass="ice"] header,
+    html[data-glass="ice"] .kpi-card,
+    html[data-glass="ice"] .controls-card,
+    html[data-glass="ice"] .panel,
+    html[data-glass="ice"] .model-chart-card {
+      background: linear-gradient(155deg, rgba(22, 36, 56, 0.56) 0%, rgba(10, 19, 32, 0.44) 100%);
+      backdrop-filter: blur(24px) saturate(150%);
+      -webkit-backdrop-filter: blur(24px) saturate(150%);
+      border-color: rgba(186, 230, 253, 0.15);
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.18), 0 10px 30px rgba(2, 6, 14, 0.42);
+    }
+
+    html[data-glass="ice"] .kpi-card:hover,
+    html[data-glass="ice"] .model-chart-card:hover {
+      border-color: rgba(186, 230, 253, 0.26);
+      box-shadow: inset 0 1px 0 rgba(224, 242, 254, 0.25), 0 14px 36px rgba(2, 6, 14, 0.50);
+    }
+
+    html[data-glass="ice"] .page-tabs,
+    html[data-glass="ice"] .segmented,
+    html[data-glass="ice"] .lang-switch,
+    html[data-glass="ice"] .palette-bar,
+    html[data-glass="ice"] .scaling-callout,
+    html[data-glass="ice"] .spec-chip,
+    html[data-glass="ice"] .stat-pill,
+    html[data-glass="ice"] .action-btn,
+    html[data-glass="ice"] .badge-single,
+    html[data-glass="ice"] select,
+    html[data-glass="ice"] input[type="search"],
+    html[data-glass="ice"] .prompt-toolbar input,
+    html[data-glass="ice"] .prompt-layout,
+    html[data-glass="ice"] .prompt-body,
+    html[data-glass="ice"] .prompt-rule,
+    html[data-glass="ice"] .prompt-meta span,
+    html[data-glass="ice"] .prompt-actions button,
+    html[data-glass="ice"] .chart-a11y-details,
+    html[data-glass="ice"] .chart-fallback {
+      background: rgba(186, 230, 253, 0.06);
+      border-color: rgba(186, 230, 253, 0.15);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    html[data-glass="ice"] select option {
+      background: #0C1522;
+      color: #EEF6FF;
+    }
+
+    html[data-glass="ice"] .toggle-label input {
+      accent-color: #7CC4FA;
+    }
+
+    html[data-glass="ice"] .masthead-meta,
+    html[data-glass="ice"] .rig-kv-row,
+    html[data-glass="ice"] .prompt-item,
+    html[data-glass="ice"] tbody td,
+    html[data-glass="ice"] .chart-a11y-table tbody th[scope="row"],
+    html[data-glass="ice"] .chart-a11y-table tbody td {
+      border-color: rgba(186, 230, 253, 0.09);
+    }
+
+    html[data-glass="ice"] .rig-note {
+      border-top-color: rgba(186, 230, 253, 0.15);
+    }
+
+    /* VisionOS-style translucent frosted active ice pills */
+    html[data-glass="ice"] .page-tab.active,
+    html[data-glass="ice"] .seg-btn.active,
+    html[data-glass="ice"] .lang-btn.active,
+    html[data-glass="ice"] .palette-btn.active,
+    html[data-glass="ice"] .badge-dual,
+    html[data-glass="ice"] .prompt-actions button.primary {
+      background: linear-gradient(180deg, rgba(147, 213, 252, 0.24) 0%, rgba(124, 196, 250, 0.13) 100%);
+      color: #F0F9FF;
+      border: 1px solid rgba(186, 230, 253, 0.40);
+      box-shadow: inset 0 1px 0 rgba(235, 248, 255, 0.34), 0 4px 14px rgba(2, 8, 20, 0.30);
+    }
+
+    html[data-glass="ice"] .spec-chip.tier {
+      background: rgba(124, 196, 250, 0.12);
+      color: #CBE9FF;
+      border-color: rgba(124, 196, 250, 0.28);
+    }
+
+    html[data-glass="ice"] .title-dot {
+      background: #67C6F8;
+      box-shadow: 0 0 0 3px rgba(103, 198, 248, 0.18);
+    }
+
+    html[data-glass="ice"] .kpi-ico {
+      background: rgba(186, 230, 253, 0.075);
+      border: 1px solid rgba(186, 230, 253, 0.14);
+      color: #CBE9FF;
+    }
+
+    html[data-glass="ice"] .kpi-card.kpi-featured .kpi-ico {
+      background: rgba(124, 196, 250, 0.14);
+      border-color: rgba(124, 196, 250, 0.28);
+      color: #9BD8FF;
+    }
+
+    html[data-glass="ice"] .action-btn:hover {
+      background: rgba(147, 213, 252, 0.18);
+      border-color: rgba(186, 230, 253, 0.34);
+      color: #F0F9FF;
+    }
+
+    html[data-glass="ice"] .table-wrap {
+      border-color: rgba(186, 230, 253, 0.13);
+    }
+
+    html[data-glass="ice"] table,
+    html[data-glass="ice"] .chart-a11y-table {
+      background: transparent;
+    }
+
+    html[data-glass="ice"] thead th,
+    html[data-glass="ice"] .chart-a11y-table thead th {
+      background: rgba(186, 230, 253, 0.07);
+      border-bottom-color: rgba(186, 230, 253, 0.13);
+    }
+
+    html[data-glass="ice"] tbody tr:hover {
+      background: rgba(124, 196, 250, 0.075);
+    }
+
+    html[data-glass="ice"] .model-chart-head span {
+      background: rgba(186, 230, 253, 0.07);
+      border-color: rgba(186, 230, 253, 0.15);
+      color: #CBE9FF;
+    }
+
+    html[data-glass="ice"] .prompt-list {
+      background: rgba(10, 19, 32, 0.42);
+      border-right-color: rgba(186, 230, 253, 0.13);
+    }
+
+    html[data-glass="ice"] .prompt-item:hover,
+    html[data-glass="ice"] .prompt-item.active {
+      background: rgba(124, 196, 250, 0.10);
+    }
+
+    html[data-glass="ice"] .prompt-toast {
+      background: rgba(12, 21, 34, 0.88);
+      color: #EEF6FF;
+      border: 1px solid rgba(186, 230, 253, 0.24);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    @supports not (backdrop-filter: blur(1px)) {
+      html[data-glass="ice"] header,
+      html[data-glass="ice"] .kpi-card,
+      html[data-glass="ice"] .controls-card,
+      html[data-glass="ice"] .panel,
+      html[data-glass="ice"] .model-chart-card {
+        background: var(--bg-surface);
+      }
+    }
   </style>
 </head>
 <body>
   <a class="skip-link" href="#main-content" data-i18n="skipToMain">跳转到主要内容</a>
   <div class="container">
     <header>
-      <div class="title-group">
-        <h1><span class="title-dot" aria-hidden="true"></span>arc-b65-llm-bench</h1>
-        <p class="subtitle" data-i18n="subtitle">2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板</p>
+      <div class="masthead-top">
+        <div class="title-group">
+          <h1><span class="title-dot" aria-hidden="true"></span>arc-b65-llm-bench</h1>
+        </div>
+
+        <div class="header-tools">
+          <div class="palette-bar" id="paletteBar" role="group" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
+          <div class="lang-switch" id="langSwitch" role="group" aria-label="语言切换" data-i18n-aria="langAria">
+            <button class="lang-btn" data-lang="zh" lang="zh-CN">中文</button>
+            <button class="lang-btn" data-lang="en" lang="en">EN</button>
+          </div>
+        </div>
       </div>
 
-      <div class="header-tools">
-        <div class="lang-switch" id="langSwitch" role="group" aria-label="语言切换" data-i18n-aria="langAria">
-          <button class="lang-btn" data-lang="zh" lang="zh-CN">中文</button>
-          <button class="lang-btn" data-lang="en" lang="en">EN</button>
+      <div class="masthead-meta">
+        <div class="spec-strip" aria-label="硬件规格概览">
+          <span class="spec-chip"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect></svg>2× Intel Arc Pro B65 · 32.5 GB/card · 608 GB/s</span>
+          <span class="spec-chip">EPYC 7302</span>
+          <span class="spec-chip">123.5 GiB RAM</span>
+          <span class="spec-chip tier">Tier A</span>
         </div>
-        <div class="palette-bar" id="paletteBar" role="group" aria-label="配色方案切换" data-i18n-aria="paletteAria"></div>
+        <p class="subtitle" data-i18n="subtitle">Tier A 客户端 post_first_rate 基准看板</p>
       </div>
     </header>
 
     <nav class="page-tabs" aria-label="页面切换" data-i18n-aria="navAria">
-      <button type="button" class="page-tab active" id="tab-bench" data-page="bench" aria-controls="page-bench" data-i18n="tabBench">基准看板</button>
-      <button type="button" class="page-tab" id="tab-prompts" data-page="prompts" aria-controls="page-prompts" data-i18n="tabPrompts">微缩场景题库</button>
+      <button type="button" class="page-tab active" id="tab-bench" data-page="bench" aria-controls="page-bench"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg><span data-i18n="tabBench">基准看板</span></button>
+      <button type="button" class="page-tab" id="tab-prompts" data-page="prompts" aria-controls="page-prompts"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg><span data-i18n="tabPrompts">微缩场景题库</span></button>
     </nav>
 
     <main id="main-content" tabindex="-1">
     <div id="page-bench">
     <section class="kpi-grid">
-      <div class="kpi-card">
-        <div class="kpi-label" data-i18n="kpiMaxDecode">当前筛选最高 Decode</div>
+      <div class="kpi-card kpi-featured">
+        <div class="kpi-head">
+          <div class="kpi-label" data-i18n="kpiMaxDecode">当前筛选最高 Decode</div>
+          <span class="kpi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14l4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg></span>
+        </div>
         <div class="kpi-value accent" id="kpiMaxDecode">—</div>
         <div class="kpi-sub" id="kpiMaxDecodeSub">—</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label" data-i18n="kpiMaxPrefill">当前筛选最高 Prefill</div>
+        <div class="kpi-head">
+          <div class="kpi-label" data-i18n="kpiMaxPrefill">当前筛选最高 Prefill</div>
+          <span class="kpi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg></span>
+        </div>
         <div class="kpi-value" id="kpiMaxPrefill">—</div>
         <div class="kpi-sub" id="kpiMaxPrefillSub">—</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label" data-i18n="kpiMinTtft">最低短上下文 TTFT</div>
+        <div class="kpi-head">
+          <div class="kpi-label" data-i18n="kpiMinTtft">最低短上下文 TTFT</div>
+          <span class="kpi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg></span>
+        </div>
         <div class="kpi-value" id="kpiMinTtft">—</div>
         <div class="kpi-sub" id="kpiMinTtftSub">—</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label" data-i18n="kpiCount">匹配记录数</div>
+        <div class="kpi-head">
+          <div class="kpi-label" data-i18n="kpiCount">匹配记录数</div>
+          <span class="kpi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></span>
+        </div>
         <div class="kpi-value" id="kpiCount">—</div>
         <div class="kpi-sub" id="kpiCountSub">含 1×B65 与 2×B65 对比</div>
       </div>
@@ -936,7 +1488,10 @@
           <span data-i18n="latestOnly">仅看各模型+卡数最新最优</span>
         </label>
         <label for="searchInput" class="sr-only" data-i18n="searchInputLabel">搜索模型、量化或引擎</label>
-        <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." data-i18n-placeholder="searchPlaceholder" />
+        <div class="search-field">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          <input type="search" id="searchInput" placeholder="搜索模型、量化、引擎..." data-i18n-placeholder="searchPlaceholder" />
+        </div>
       </div>
     </section>
 
@@ -968,6 +1523,39 @@
           <canvas id="lineChart"></canvas>
         </div>
       </div>
+
+      <aside class="panel rig-panel" id="rigSummaryPanel" aria-labelledby="rigPanelTitle">
+        <div>
+          <div class="panel-header" style="margin-bottom:14px">
+            <div>
+              <h2 class="panel-title" id="rigPanelTitle" data-i18n="rigTitle">硬件平台与双卡扩展洞察</h2>
+              <div class="panel-subtitle" data-i18n="rigSub">基于当前筛选自动计算双卡加速比与活跃规模</div>
+            </div>
+            <span class="kpi-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg></span>
+          </div>
+
+          <div class="scaling-callout">
+            <div>
+              <div class="scaling-label" data-i18n="scalingLabel">2× vs 1× Decode 扩展倍率</div>
+              <div class="scaling-value" id="rigScalingVal">—</div>
+              <div class="scaling-sub" id="rigScalingSub">—</div>
+            </div>
+            <div class="scaling-pills">
+              <span class="stat-pill" id="rigModelsPill">—</span>
+              <span class="stat-pill" id="rigEnginesPill">—</span>
+            </div>
+          </div>
+
+          <dl class="rig-kv" style="margin-top:12px">
+            <div class="rig-kv-row"><dt>GPU</dt><dd>2× Intel Arc Pro B65</dd></div>
+            <div class="rig-kv-row"><dt>VRAM</dt><dd>65.0 GB (32.5 GB × 2)</dd></div>
+            <div class="rig-kv-row"><dt data-i18n="rigBwLabel">显存带宽</dt><dd>608 GB/s / card</dd></div>
+            <div class="rig-kv-row"><dt data-i18n="rigHostLabel">宿主机</dt><dd>AMD EPYC 7302 · 123.5 GiB</dd></div>
+            <div class="rig-kv-row"><dt data-i18n="rigProtoLabel">测试口径</dt><dd>Tier A · C1 post_first_rate</dd></div>
+          </dl>
+        </div>
+        <div class="rig-note" data-i18n="rigNote">提示：扩展倍率仅基于筛选结果中同模型且同引擎同时存在单卡与双卡记录的配对样本计算。</div>
+      </aside>
     </section>
 
     <section class="panel">
@@ -976,7 +1564,7 @@
           <h2 class="panel-title" id="benchTableTitle" data-i18n="tableTitle">明细表（点击表头排序）</h2>
           <div class="panel-subtitle" data-i18n="tableSub">精简核心 9 列；所有数字均为 Tier A 自用参考，默认 C1 单请求</div>
         </div>
-        <button class="action-btn" id="exportJsonBtn" data-i18n="exportBtn">导出当前筛选 JSON</button>
+        <button class="action-btn" id="exportJsonBtn"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span data-i18n="exportBtn">导出当前筛选 JSON</span></button>
       </div>
 
       <div class="table-wrap" tabindex="0" role="region" aria-labelledby="benchTableTitle">
@@ -1049,154 +1637,49 @@
   <div class="prompt-toast" id="promptToast" role="status" aria-live="polite"></div>
 
   <script>
-    // 7 组 Vibe Coding 配色（严格按 palettes.md 60/30/10 比例，数据页适当降低背景饱和度保证可读性）
+    // 仅保留 2 套风格完全统一的双模主题：04 暖米纸感（默认）/ 02 冰感毛玻璃（均通过 WCAG 2.2 AA）
     const PALETTES = [
       {
-        id: "01",
-        name: "轻盈空灵",
-        nameEn: "Airy & Ethereal",
-        primary: "#BDE4FC",
-        secondary: "#1A45B8",
-        secondaryText: "#1A45B8",
-        onSecondary: "#FFFFFF",
-        accent: "#FF6B9D",
-        accentText: "#A8184E",
-        accentSoft: "rgba(255, 107, 157, 0.14)",
-        bgPage: "#F3F9FD",
-        bgSurface: "#FFFFFF",
-        bgSubtle: "#E4F2FC",
-        textMain: "#102347",
-        textMuted: "#364E70",
-        border: "#C3DDF0",
-        dualBar: "#1A45B8",
-        singleBar: "#1D75B3",
-        focusRing: "#1A45B8"
+        id: "04",
+        name: "暖米纸感",
+        nameEn: "Warm Paper",
+        primary: "#EFE7D8",
+        secondary: "#3A2D24",
+        secondaryText: "#3A2D24",
+        onSecondary: "#FDFBF6",
+        accent: "#C45B35",
+        accentText: "#9E3E1D",
+        accentSoft: "rgba(196, 91, 53, 0.11)",
+        bgPage: "#F6F1E7",
+        bgSurface: "#FFFDF8",
+        bgSubtle: "#EFE8DA",
+        textMain: "#2A211A",
+        textMuted: "#5E5144",
+        border: "#DDD2BF",
+        dualBar: "#3A2D24",
+        singleBar: "#B04E2A",
+        focusRing: "#3A2D24"
       },
       {
         id: "02",
-        name: "深瞳精密",
-        nameEn: "Deep Precision",
-        primary: "#0F524C",
-        secondary: "#28AD9E",
-        secondaryText: "#6AE8D9",
-        onSecondary: "#05211E",
-        accent: "#FF5A1F",
-        accentText: "#FFB088",
-        accentSoft: "rgba(255, 90, 31, 0.15)",
-        bgPage: "#0B2E2B",
-        bgSurface: "#103D39",
-        bgSubtle: "#164D48",
-        textMain: "#EAF6F4",
-        textMuted: "#A8CFCB",
-        border: "#22635D",
-        dualBar: "#2EC4B3",
-        singleBar: "#8BE5DA",
-        focusRing: "#5CE1D3"
-      },
-      {
-        id: "03",
-        name: "复古鲜活",
-        nameEn: "Retro Vivid",
-        primary: "#BFE8CA",
-        secondary: "#1A47B8",
-        secondaryText: "#1A47B8",
-        onSecondary: "#FFFFFF",
-        accent: "#E4FA32",
-        accentText: "#4F6300",
-        accentSoft: "rgba(228, 250, 50, 0.22)",
-        bgPage: "#F2F8F4",
-        bgSurface: "#FFFFFF",
-        bgSubtle: "#E0F0E5",
-        textMain: "#11243E",
-        textMuted: "#335243",
-        border: "#BCD9C5",
-        dualBar: "#1A47B8",
-        singleBar: "#227A3B",
-        focusRing: "#1A47B8"
-      },
-      {
-        id: "04",
-        name: "极简冷峻",
-        nameEn: "Minimal Cool",
-        primary: "#D2E2EE",
-        secondary: "#15294A",
-        secondaryText: "#15294A",
-        onSecondary: "#FFFFFF",
-        accent: "#FF2414",
-        accentText: "#B51509",
-        accentSoft: "rgba(255, 36, 20, 0.12)",
-        bgPage: "#F4F7FA",
-        bgSurface: "#FFFFFF",
-        bgSubtle: "#E8F0F6",
-        textMain: "#0F1E33",
-        textMuted: "#3B4F66",
-        border: "#CBD6E2",
-        dualBar: "#15294A",
-        singleBar: "#476E96",
-        focusRing: "#15294A"
-      },
-      {
-        id: "05",
-        name: "硬核潮流",
-        nameEn: "Hardcore Bold",
-        primary: "#CBF1E0",
-        secondary: "#0E3B32",
-        secondaryText: "#0E3B32",
-        onSecondary: "#FFFFFF",
-        accent: "#7B3FF2",
-        accentText: "#591FC7",
-        accentSoft: "rgba(123, 63, 242, 0.12)",
-        bgPage: "#F2FBF7",
-        bgSurface: "#FFFFFF",
-        bgSubtle: "#DDF4EA",
-        textMain: "#0B2923",
-        textMuted: "#30544C",
-        border: "#B7E0CE",
-        dualBar: "#0E3B32",
-        singleBar: "#267A61",
-        focusRing: "#0E3B32"
-      },
-      {
-        id: "06",
-        name: "炽热冷曜",
-        nameEn: "Ember Obsidian",
-        primary: "#FFD6BF",
-        secondary: "#122347",
-        secondaryText: "#122347",
-        onSecondary: "#FFFFFF",
-        accent: "#00D4FF",
-        accentText: "#00667D",
-        accentSoft: "rgba(0, 212, 255, 0.14)",
-        bgPage: "#F5F6FA",
-        bgSurface: "#FFFFFF",
-        bgSubtle: "#E6EAF2",
-        textMain: "#0D1A35",
-        textMuted: "#3E4C66",
-        border: "#CFD6E3",
-        dualBar: "#122347",
-        singleBar: "#C44206",
-        focusRing: "#122347"
-      },
-      {
-        id: "07",
-        name: "清新明快",
-        nameEn: "Fresh & Bright",
-        primary: "#CFE5F7",
-        secondary: "#0267B3",
-        secondaryText: "#025A9E",
-        onSecondary: "#FFFFFF",
-        accent: "#F5A623",
-        accentText: "#8A5000",
-        accentSoft: "rgba(245, 166, 35, 0.16)",
-        bgPage: "#F2F8FD",
-        bgSurface: "#FFFFFF",
-        bgSubtle: "#E0EFFB",
-        textMain: "#0B2540",
-        textMuted: "#39526B",
-        border: "#C0D8EC",
-        dualBar: "#0267B3",
-        singleBar: "#2E7AB8",
-        focusRing: "#006BB8"
+        name: "冰感毛玻璃",
+        nameEn: "Ice Glass",
+        primary: "#0D1724",
+        secondary: "#7CC4FA",
+        secondaryText: "#CBE9FF",
+        onSecondary: "#061524",
+        accent: "#67C6F8",
+        accentText: "#9BD8FF",
+        accentSoft: "rgba(124, 196, 250, 0.13)",
+        bgPage: "#060B12",
+        bgSurface: "#0C1522",
+        bgSubtle: "#122032",
+        textMain: "#EEF6FF",
+        textMuted: "#97B0C9",
+        border: "#22364E",
+        dualBar: "#7CC4FA",
+        singleBar: "#9FBAD3",
+        focusRing: "#7CC4FA"
       }
     ];
 
@@ -1205,8 +1688,11 @@
     const I18N = {
       zh: {
         skipToMain: "跳转到主要内容",
-        subtitle: "2× Intel Arc Pro B65 (32.5 GB/卡 · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A 客户端 post_first_rate 基准看板",
+        subtitle: "Tier A 客户端 post_first_rate 基准看板",
         langAria: "语言切换",
+        themeQuickAria: "在暖米纸感与冰感毛玻璃之间切换",
+        switchToIce: "冰感暗色",
+        switchToPaper: "暖米纸感",
         paletteAria: "配色方案切换",
         gpuFilterAria: "显卡数量筛选",
         metricToggleAria: "指标切换",
@@ -1226,7 +1712,7 @@
         searchInputLabel: "搜索模型、量化或引擎",
         searchPlaceholder: "搜索模型、量化、引擎...",
         barTitle: "速度横评（按模型独立分图）",
-        barSub: "每个模型单独成图、纵轴各自独立，不跨模型混排；深色为 2×B65 双卡，浅色为 1×B65 单卡；悬停查看量化与版本",
+        barSub: "每个模型单独成图、纵轴各自独立，不跨模型混排；主色为 2×B65 双卡，辅色为 1×B65 单卡；悬停查看量化与版本",
         trendTitle: "版本演进趋势",
         trendSubDefault: "按日期追踪同模型在引擎迭代中的 Decode 变化",
         trendModelLabel: "选择演进趋势模型",
@@ -1290,12 +1776,26 @@
         metaDifficulty: "难度", metaBody: "正文", metaChars: "字", metaParas: "段", metaSource: "来源",
         copyPrompt: "复制提示词", prevPrompt: "← 上一条", nextPrompt: "下一条 →",
         copiedToast: (s) => `已复制「${s}」`,
-        copyFail: "复制失败，请手动选中正文"
+        copyFail: "复制失败，请手动选中正文",
+        rigTitle: "硬件平台与双卡扩展洞察",
+        rigSub: "基于当前筛选自动计算双卡加速比与活跃规模",
+        scalingLabel: "2× vs 1× Decode 扩展倍率",
+        rigBwLabel: "显存带宽",
+        rigHostLabel: "宿主机",
+        rigProtoLabel: "测试口径",
+        rigNote: "提示：扩展倍率仅基于筛选结果中同模型且同引擎同时存在单卡与双卡记录的配对样本计算。",
+        rigModelsCount: (n) => `${n} 个活跃模型`,
+        rigEnginesCount: (n) => `${n} 套推理引擎`,
+        rigScalingRange: (n, lo, hi) => n === 1 ? `1 组配对样本（均值 ${lo}×）` : `${n} 组配对 · 区间 ${lo}×–${hi}×`,
+        rigScalingNone: "当前筛选无同模型+同引擎双/单卡配对"
       },
       en: {
         skipToMain: "Skip to main content",
-        subtitle: "2× Intel Arc Pro B65 (32.5 GB/card · 608 GB/s) · EPYC 7302 · 123.5 GiB RAM · Tier A client post_first_rate benchmark dashboard",
+        subtitle: "Tier A client post_first_rate benchmark dashboard",
         langAria: "Language switcher",
+        themeQuickAria: "Toggle between Warm Paper and Ice Glass dark mode",
+        switchToIce: "Ice Glass",
+        switchToPaper: "Warm Paper",
         paletteAria: "Palette switcher",
         gpuFilterAria: "GPU count filter",
         metricToggleAria: "Chart metric",
@@ -1315,7 +1815,7 @@
         searchInputLabel: "Search model, quantization, or engine",
         searchPlaceholder: "Search model, quantization, engine...",
         barTitle: "Speed comparison (per-model charts)",
-        barSub: "One chart per model with its own axis; dark = 2×B65 dual, light = 1×B65 single; hover for quantization and version",
+        barSub: "One chart per model with its own axis; primary = 2×B65 dual, secondary = 1×B65 single; hover for quantization and version",
         trendTitle: "Version evolution",
         trendSubDefault: "Track Decode across engine iterations by date",
         trendModelLabel: "Select model for version evolution trend",
@@ -1380,7 +1880,18 @@
         metaDifficulty: "Difficulty", metaBody: "Body", metaChars: "chars", metaParas: "paragraphs", metaSource: "Source",
         copyPrompt: "Copy prompt", prevPrompt: "← Prev", nextPrompt: "Next →",
         copiedToast: (s) => `Copied "${s}"`,
-        copyFail: "Copy failed — please select the text manually"
+        copyFail: "Copy failed — please select the text manually",
+        rigTitle: "Hardware Rig & Scaling Insights",
+        rigSub: "Live dual-vs-single speedup and active scope for current filter",
+        scalingLabel: "2× vs 1× Decode Scaling",
+        rigBwLabel: "Bandwidth",
+        rigHostLabel: "Host",
+        rigProtoLabel: "Protocol",
+        rigNote: "Note: scaling ratio uses only matched model+engine pairs with both 1× and 2× records in the active filter.",
+        rigModelsCount: (n) => `${n} active models`,
+        rigEnginesCount: (n) => `${n} engines`,
+        rigScalingRange: (n, lo, hi) => n === 1 ? `1 matched pair (${lo}×)` : `${n} pairs · range ${lo}×–${hi}×`,
+        rigScalingNone: "No matched 1×/2× model+engine pairs in filter"
       }
     };
 
@@ -1478,9 +1989,12 @@
       document.querySelectorAll(".palette-btn").forEach(btn => {
         const p = PALETTES.find(x => x.id === btn.dataset.id);
         if (!p) return;
-        const label = t("paletteBtnAria", p.id, LANG === "zh" ? p.name : p.nameEn);
+        const name = LANG === "zh" ? p.name : p.nameEn;
+        const label = t("paletteBtnAria", p.id, name);
         btn.setAttribute("aria-label", label);
         btn.removeAttribute("title");
+        const span = btn.querySelector(".palette-label");
+        if (span) span.textContent = name;
       });
     }
 
@@ -1520,8 +2034,9 @@
       });
     }
 
+    const SAVED_PALETTE = localStorage.getItem("b65_palette");
     let state = {
-      paletteId: localStorage.getItem("b65_palette") || "04",
+      paletteId: (SAVED_PALETTE === "02" || SAVED_PALETTE === "04") ? SAVED_PALETTE : "04",
       gpu: "all",
       model: "all",
       engine: "all",
@@ -1537,12 +2052,13 @@
     let lineChart = null;
 
     function getActivePalette() {
-      return PALETTES.find(p => p.id === state.paletteId) || PALETTES[3];
+      return PALETTES.find(p => p.id === state.paletteId) || PALETTES[0];
     }
 
     function applyPalette(id, { render = true } = {}) {
-      state.paletteId = id;
-      localStorage.setItem("b65_palette", id);
+      const safeId = (id === "02" || id === "04") ? id : "04";
+      state.paletteId = safeId;
+      localStorage.setItem("b65_palette", safeId);
       const p = getActivePalette();
       const root = document.documentElement.style;
       root.setProperty("--primary", p.primary);
@@ -1562,12 +2078,21 @@
       root.setProperty("--accent-soft", p.accentSoft || hexToRgba(p.accent, 0.14));
       root.setProperty("--focus-ring", p.focusRing);
 
-      syncToggleGroup(document.getElementById("paletteBar"), btn => btn.dataset.id === id);
+      if (safeId === "02") {
+        document.documentElement.dataset.glass = "ice";
+      } else {
+        delete document.documentElement.dataset.glass;
+      }
+
+      syncToggleGroup(document.getElementById("paletteBar"), btn => btn.dataset.id === safeId);
       if (render) {
         renderBarChart();
         renderLineChart();
       }
     }
+
+    const ICON_SNOWFLAKE = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="2" x2="12" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><path d="m20 16-4-4 4-4"></path><path d="m4 8 4 4-4 4"></path><path d="m16 4-4 4-4-4"></path><path d="m8 20 4-4 4 4"></path></svg>';
+    const ICON_SUN = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></svg>';
 
     function hexToRgba(hex, alpha) {
       const clean = hex.replace("#", "");
@@ -1579,12 +2104,13 @@
 
     function initPaletteBar() {
       const bar = document.getElementById("paletteBar");
+      bar.innerHTML = "";
       PALETTES.forEach(p => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "palette-btn";
         btn.dataset.id = p.id;
-        btn.innerHTML = `<span class="swatches" aria-hidden="true"><span style="background:${p.primary}"></span><span style="background:${p.secondary}"></span><span style="background:${p.accent}"></span></span>`;
+        btn.innerHTML = `${p.id === "02" ? ICON_SNOWFLAKE : ICON_SUN}<span class="palette-label"></span>`;
         btn.addEventListener("click", () => applyPalette(p.id));
         bar.appendChild(btn);
       });
@@ -1738,6 +2264,46 @@
       } else {
         document.getElementById("kpiMinTtft").textContent = "—";
         document.getElementById("kpiMinTtftSub").textContent = t("noTtft");
+      }
+
+      updateRigInsights(rows);
+    }
+
+    function updateRigInsights(rows) {
+      const mEl = document.getElementById("rigModelsPill");
+      const eEl = document.getElementById("rigEnginesPill");
+      const sVal = document.getElementById("rigScalingVal");
+      const sSub = document.getElementById("rigScalingSub");
+      if (!mEl || !eEl || !sVal || !sSub) return;
+
+      const models = new Set(rows.map(r => r.model));
+      const engines = new Set(rows.map(r => r.engine));
+      mEl.textContent = t("rigModelsCount", models.size);
+      eEl.textContent = t("rigEnginesCount", engines.size);
+
+      // Compute 2x vs 1x best-decode ratio for matched (model, engine) pairs in filtered rows
+      const pairMap = new Map();
+      rows.forEach(r => {
+        if (typeof r.decode_tps !== "number" || !Number.isFinite(r.decode_tps) || r.decode_tps <= 0) return;
+        const k = `${r.model}|${r.engine}`;
+        if (!pairMap.has(k)) pairMap.set(k, { g1: 0, g2: 0 });
+        const slot = pairMap.get(k);
+        if (r.gpu_count === 1 && r.decode_tps > slot.g1) slot.g1 = r.decode_tps;
+        if (r.gpu_count === 2 && r.decode_tps > slot.g2) slot.g2 = r.decode_tps;
+      });
+      const ratios = [];
+      pairMap.forEach(({ g1, g2 }) => {
+        if (g1 > 0 && g2 > 0) ratios.push(g2 / g1);
+      });
+      if (!ratios.length) {
+        sVal.textContent = "—";
+        sSub.textContent = t("rigScalingNone");
+      } else {
+        const avg = ratios.reduce((a, b) => a + b, 0) / ratios.length;
+        const lo = Math.min(...ratios);
+        const hi = Math.max(...ratios);
+        sVal.textContent = `${avg.toFixed(2)}×`;
+        sSub.textContent = t("rigScalingRange", ratios.length, lo.toFixed(2), hi.toFixed(2));
       }
     }
 
@@ -1920,12 +2486,21 @@
       container.appendChild(frag);
 
       if (!hasChartJs) return;
+      const isIce = p.id === "02";
+      const chartFont = isIce
+        ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif'
+        : '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+      const gridColor = isIce ? "rgba(186, 230, 253, 0.10)" : "rgba(115, 97, 78, 0.14)";
+      const tooltipStyle = isIce
+        ? { backgroundColor: "rgba(12, 21, 34, 0.94)", titleColor: "#EEF6FF", bodyColor: "#97B0C9", borderColor: "rgba(186, 230, 253, 0.24)", borderWidth: 1, padding: 10, cornerRadius: 10 }
+        : { backgroundColor: "rgba(255, 253, 248, 0.97)", titleColor: "#2A211A", bodyColor: "#5E5144", borderColor: "#DDD2BF", borderWidth: 1, padding: 10, cornerRadius: 10 };
+
       pendingCharts.forEach(({ canvas, labels, values, colors, items }) => {
         barCharts.push(new Chart(canvas, {
           type: "bar",
           data: {
             labels,
-            datasets: [{ label: metricLabel, data: values, backgroundColor: colors, borderRadius: 4, maxBarThickness: 18 }]
+            datasets: [{ label: metricLabel, data: values, backgroundColor: colors, borderRadius: 6, borderSkipped: false, maxBarThickness: 18 }]
           },
           options: {
             indexAxis: "y",
@@ -1934,6 +2509,7 @@
             plugins: {
               legend: { display: false },
               tooltip: {
+                ...tooltipStyle,
                 callbacks: {
                   afterLabel: (context) => {
                     const r = items[context.dataIndex];
@@ -1947,8 +2523,8 @@
               }
             },
             scales: {
-              x: { grid: { color: hexToRgba(p.textMuted, 0.14) }, ticks: { color: p.textMuted } },
-              y: { grid: { display: false }, ticks: { color: p.textMain, font: { size: 10, weight: "600" }, autoSkip: false } }
+              x: { border: { display: false }, grid: { color: gridColor }, ticks: { color: p.textMuted, font: { family: chartFont, size: 10.5 } } },
+              y: { border: { display: false }, grid: { display: false }, ticks: { color: p.textMain, font: { family: chartFont, size: 10.5, weight: "500" }, autoSkip: false } }
             }
           }
         }));
@@ -2041,6 +2617,15 @@
       chartBox.classList.remove("is-fallback");
       canvas.hidden = false;
 
+      const isIce = p.id === "02";
+      const chartFont = isIce
+        ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif'
+        : '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", sans-serif';
+      const gridColor = isIce ? "rgba(186, 230, 253, 0.10)" : "rgba(115, 97, 78, 0.14)";
+      const tooltipStyle = isIce
+        ? { backgroundColor: "rgba(12, 21, 34, 0.94)", titleColor: "#EEF6FF", bodyColor: "#97B0C9", borderColor: "rgba(186, 230, 253, 0.24)", borderWidth: 1, padding: 10, cornerRadius: 10 }
+        : { backgroundColor: "rgba(255, 253, 248, 0.97)", titleColor: "#2A211A", bodyColor: "#5E5144", borderColor: "#DDD2BF", borderWidth: 1, padding: 10, cornerRadius: 10 };
+
       const ctx = canvas.getContext("2d");
       lineChart = new Chart(ctx, {
         type: "line",
@@ -2051,24 +2636,31 @@
               label: t("legendDual"),
               data: dualData,
               borderColor: p.dualBar,
-              backgroundColor: p.dualBar,
-              borderWidth: 2.5,
-              tension: 0.25,
+              backgroundColor: hexToRgba(p.dualBar, isIce ? 0.10 : 0.06),
+              fill: "origin",
+              borderWidth: 2.2,
+              tension: 0.26,
               spanGaps: true,
-              pointRadius: 5,
-              pointHoverRadius: 7
+              pointBackgroundColor: p.bgSurface,
+              pointBorderColor: p.dualBar,
+              pointBorderWidth: 2,
+              pointRadius: 4.5,
+              pointHoverRadius: 6.5
             },
             {
               label: t("legendSingle"),
               data: singleData,
-              borderColor: p.accentText,
-              backgroundColor: p.accentText,
-              borderWidth: 2.5,
+              borderColor: p.singleBar,
+              backgroundColor: p.singleBar,
+              borderWidth: 2.2,
               borderDash: [5, 4],
-              tension: 0.25,
+              tension: 0.26,
               spanGaps: true,
-              pointRadius: 5,
-              pointHoverRadius: 7
+              pointBackgroundColor: p.bgSurface,
+              pointBorderColor: p.singleBar,
+              pointBorderWidth: 2,
+              pointRadius: 4.5,
+              pointHoverRadius: 6.5
             }
           ]
         },
@@ -2077,9 +2669,10 @@
           maintainAspectRatio: false,
           plugins: {
             legend: {
-              labels: { color: p.textMain, boxWidth: 12, font: { size: 11, weight: "600" } }
+              labels: { color: p.textMain, boxWidth: 12, usePointStyle: true, pointStyle: "circle", font: { family: chartFont, size: 11.5, weight: "600" } }
             },
             tooltip: {
+              ...tooltipStyle,
               callbacks: {
                 afterLabel: (context) => {
                   const r = rows[context.dataIndex];
@@ -2090,12 +2683,14 @@
           },
           scales: {
             x: {
+              border: { display: false },
               grid: { display: false },
-              ticks: { color: p.textMuted, maxRotation: 35, font: { size: 10 } }
+              ticks: { color: p.textMuted, maxRotation: 35, font: { family: chartFont, size: 10 } }
             },
             y: {
-              grid: { color: hexToRgba(p.textMuted, 0.14) },
-              ticks: { color: p.textMuted }
+              border: { display: false },
+              grid: { color: gridColor },
+              ticks: { color: p.textMuted, font: { family: chartFont, size: 10.5 } }
             }
           }
         }
