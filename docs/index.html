@@ -1034,6 +1034,60 @@
     }
     .model-chart-box { position: relative; width: 100%; }
 
+    /* Shared external HTML tooltip for Chart.js (WCAG 2.2 SC 1.4.13 / SCR39) */
+    .chart-html-tooltip {
+      position: absolute;
+      top: 0;
+      left: 0;
+      z-index: 40;
+      pointer-events: auto;
+      max-width: min(320px, calc(100% - 12px));
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--bg-surface);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      box-shadow: var(--card-shadow);
+      font-family: var(--font-sans);
+      font-size: 0.78rem;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+    .chart-html-tooltip[hidden] {
+      display: none;
+    }
+    .chart-html-tooltip-title {
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+    .chart-html-tooltip-body {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .chart-html-tooltip-row {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+    .chart-html-tooltip-swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      transform: translateY(1px);
+    }
+    .chart-html-tooltip-after {
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 500;
+    }
+
     /* Visually hidden utility (chart fallbacks & accessible form labels) */
     .sr-only {
       position: absolute;
@@ -1379,6 +1433,13 @@
       border: 1px solid rgba(186, 230, 253, 0.24);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
+    }
+
+    html[data-glass="ice"] .chart-html-tooltip {
+      background: var(--bg-surface);
+      color: var(--text-main);
+      border-color: var(--border);
+      box-shadow: 0 10px 28px rgba(2, 6, 14, 0.55);
     }
 
     @supports not (backdrop-filter: blur(1px)) {
@@ -2387,6 +2448,258 @@
       chartBox.insertAdjacentElement("afterend", details);
     }
 
+    const TOOLTIP_HIDE_DELAY_MS = 200;
+    const externalTooltipControllers = new WeakMap();
+    let activeTooltipController = null;
+
+    function clearTooltipHideTimer(controller) {
+      if (controller && controller.hideTimer !== null) {
+        clearTimeout(controller.hideTimer);
+        controller.hideTimer = null;
+      }
+    }
+
+    function hideExternalTooltip(controller) {
+      if (!controller) return;
+      clearTooltipHideTimer(controller);
+      controller.isTooltipHovered = false;
+      controller.activePointKey = null;
+      if (controller.el) {
+        controller.el.hidden = true;
+        controller.el.setAttribute("aria-hidden", "true");
+      }
+      if (activeTooltipController === controller) {
+        activeTooltipController = null;
+      }
+    }
+
+    function scheduleExternalTooltipHide(controller) {
+      if (!controller) return;
+      clearTooltipHideTimer(controller);
+      controller.hideTimer = setTimeout(() => {
+        controller.hideTimer = null;
+        if (!controller.isTooltipHovered) {
+          hideExternalTooltip(controller);
+        }
+      }, TOOLTIP_HIDE_DELAY_MS);
+    }
+
+    function dismissActiveExternalTooltip() {
+      const controller = activeTooltipController;
+      if (!controller || !controller.el || controller.el.hidden) return;
+      const pointToSuppress = controller.activePointKey;
+      hideExternalTooltip(controller);
+      controller.suppressedPointKey = pointToSuppress;
+      const chart = controller.chart;
+      if (chart && chart.tooltip && typeof chart.tooltip.setActiveElements === "function") {
+        controller.isDismissing = true;
+        try {
+          chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+          if (typeof chart.update === "function") chart.update("none");
+        } finally {
+          controller.isDismissing = false;
+        }
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" || e.key === "Esc") {
+        dismissActiveExternalTooltip();
+      }
+    });
+
+    function cleanupExternalTooltip(chart) {
+      if (!chart) return;
+      const controller = externalTooltipControllers.get(chart);
+      if (!controller) return;
+      clearTooltipHideTimer(controller);
+      if (activeTooltipController === controller) {
+        activeTooltipController = null;
+      }
+      if (controller.parent && controller.onParentPointerLeave) {
+        controller.parent.removeEventListener("pointerleave", controller.onParentPointerLeave);
+      }
+      if (controller.el) {
+        controller.el.remove();
+      }
+      externalTooltipControllers.delete(chart);
+    }
+
+    function createExternalTooltipHandler() {
+      return function externalTooltipHandler(context) {
+        const { chart, tooltip } = context || {};
+        if (!chart || !chart.canvas || !chart.canvas.parentElement) return;
+        const parent = chart.canvas.parentElement;
+
+        let controller = externalTooltipControllers.get(chart);
+        if (!controller) {
+          const el = document.createElement("div");
+          el.className = "chart-html-tooltip";
+          el.setAttribute("role", "tooltip");
+          el.setAttribute("aria-hidden", "true");
+          el.hidden = true;
+          parent.appendChild(el);
+
+          controller = {
+            chart,
+            canvas: chart.canvas,
+            parent,
+            el,
+            hideTimer: null,
+            isTooltipHovered: false,
+            activePointKey: null,
+            suppressedPointKey: null,
+            isDismissing: false,
+            onParentPointerLeave: null
+          };
+
+          el.addEventListener("pointerenter", () => {
+            controller.isTooltipHovered = true;
+            clearTooltipHideTimer(controller);
+          });
+          el.addEventListener("pointerleave", () => {
+            controller.isTooltipHovered = false;
+            scheduleExternalTooltipHide(controller);
+          });
+
+          controller.onParentPointerLeave = () => {
+            controller.suppressedPointKey = null;
+          };
+          parent.addEventListener("pointerleave", controller.onParentPointerLeave);
+
+          externalTooltipControllers.set(chart, controller);
+        }
+
+        if (!tooltip || tooltip.opacity === 0) {
+          if (!controller.isDismissing) {
+            controller.suppressedPointKey = null;
+          }
+          if (!controller.isTooltipHovered) {
+            scheduleExternalTooltipHide(controller);
+          }
+          return;
+        }
+
+        if (controller.isTooltipHovered && !controller.el.hidden) {
+          clearTooltipHideTimer(controller);
+          return;
+        }
+
+        const dataPoints = Array.isArray(tooltip.dataPoints) ? tooltip.dataPoints : [];
+        const pointKey = dataPoints.map(dp => `${dp.datasetIndex}:${dp.dataIndex}`).join("|");
+
+        if (controller.suppressedPointKey && pointKey && pointKey === controller.suppressedPointKey) {
+          return;
+        }
+        controller.suppressedPointKey = null;
+        clearTooltipHideTimer(controller);
+
+        if (activeTooltipController && activeTooltipController !== controller) {
+          hideExternalTooltip(activeTooltipController);
+        }
+
+        const el = controller.el;
+        if (controller.activePointKey === pointKey && !el.hidden) {
+          activeTooltipController = controller;
+          return;
+        }
+
+        el.textContent = "";
+
+        const titleLines = Array.isArray(tooltip.title) ? tooltip.title : [];
+        if (titleLines.length) {
+          const titleDiv = document.createElement("div");
+          titleDiv.className = "chart-html-tooltip-title";
+          titleLines.forEach((line, idx) => {
+            if (idx > 0) titleDiv.appendChild(document.createElement("br"));
+            titleDiv.appendChild(document.createTextNode(String(line)));
+          });
+          el.appendChild(titleDiv);
+        }
+
+        const bodyWrap = document.createElement("div");
+        bodyWrap.className = "chart-html-tooltip-body";
+
+        const appendPlainLines = (lines, className) => {
+          if (!Array.isArray(lines)) return;
+          lines.forEach(line => {
+            const div = document.createElement("div");
+            div.className = className;
+            div.textContent = String(line);
+            bodyWrap.appendChild(div);
+          });
+        };
+
+        appendPlainLines(tooltip.beforeBody, "chart-html-tooltip-after");
+
+        const bodyItems = Array.isArray(tooltip.body) ? tooltip.body : [];
+        const labelColors = Array.isArray(tooltip.labelColors) ? tooltip.labelColors : [];
+        bodyItems.forEach((item, idx) => {
+          appendPlainLines(item && item.before, "chart-html-tooltip-after");
+          const lines = item && Array.isArray(item.lines) ? item.lines : [];
+          lines.forEach((line, lineIdx) => {
+            if (lineIdx === 0) {
+              const row = document.createElement("div");
+              row.className = "chart-html-tooltip-row";
+              const colors = labelColors[idx];
+              if (colors) {
+                const swatch = document.createElement("span");
+                swatch.className = "chart-html-tooltip-swatch";
+                swatch.setAttribute("aria-hidden", "true");
+                if (colors.backgroundColor) swatch.style.backgroundColor = colors.backgroundColor;
+                if (colors.borderColor) swatch.style.borderColor = colors.borderColor;
+                row.appendChild(swatch);
+              }
+              const textSpan = document.createElement("span");
+              textSpan.textContent = String(line);
+              row.appendChild(textSpan);
+              bodyWrap.appendChild(row);
+            } else {
+              const afterDiv = document.createElement("div");
+              afterDiv.className = "chart-html-tooltip-after";
+              afterDiv.textContent = String(line);
+              bodyWrap.appendChild(afterDiv);
+            }
+          });
+          appendPlainLines(item && item.after, "chart-html-tooltip-after");
+        });
+
+        appendPlainLines(tooltip.afterBody, "chart-html-tooltip-after");
+        appendPlainLines(tooltip.footer, "chart-html-tooltip-after");
+
+        el.appendChild(bodyWrap);
+        el.hidden = false;
+        el.setAttribute("aria-hidden", "false");
+
+        const pad = 6;
+        const containerW = parent.clientWidth || chart.canvas.clientWidth || 320;
+        const containerH = parent.clientHeight || chart.canvas.clientHeight || 200;
+        const tipW = el.offsetWidth;
+        const tipH = el.offsetHeight;
+
+        const caretX = (chart.canvas.offsetLeft || 0) + (Number.isFinite(tooltip.caretX) ? tooltip.caretX : 0);
+        const caretY = (chart.canvas.offsetTop || 0) + (Number.isFinite(tooltip.caretY) ? tooltip.caretY : 0);
+
+        let left = caretX + 6;
+        if (left + tipW > containerW - pad) {
+          left = caretX - tipW - 6;
+        }
+        left = Math.max(pad, Math.min(left, Math.max(pad, containerW - tipW - pad)));
+
+        let top = caretY - tipH / 2;
+        if (top + tipH > containerH - pad) {
+          top = containerH - tipH - pad;
+        }
+        top = Math.max(pad, Math.min(top, Math.max(pad, containerH - tipH - pad)));
+
+        el.style.left = `${Math.round(left)}px`;
+        el.style.top = `${Math.round(top)}px`;
+
+        controller.activePointKey = pointKey;
+        activeTooltipController = controller;
+      };
+    }
+
     function renderBarChart(inputRows = getFilteredData()) {
       const p = getActivePalette();
       const metricKey = state.metric === "decode" ? "decode_tps" : "prefill_tps";
@@ -2395,7 +2708,10 @@
       const rows = inputRows.filter(r => r[metricKey] !== null);
       const container = document.getElementById("modelCharts");
 
-      barCharts.forEach(c => c.destroy());
+      barCharts.forEach(c => {
+        cleanupExternalTooltip(c);
+        c.destroy();
+      });
       barCharts = [];
       container.innerHTML = "";
 
@@ -2491,9 +2807,6 @@
         ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif'
         : '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", sans-serif';
       const gridColor = isIce ? "rgba(186, 230, 253, 0.10)" : "rgba(115, 97, 78, 0.14)";
-      const tooltipStyle = isIce
-        ? { backgroundColor: "rgba(12, 21, 34, 0.94)", titleColor: "#EEF6FF", bodyColor: "#97B0C9", borderColor: "rgba(186, 230, 253, 0.24)", borderWidth: 1, padding: 10, cornerRadius: 10 }
-        : { backgroundColor: "rgba(255, 253, 248, 0.97)", titleColor: "#2A211A", bodyColor: "#5E5144", borderColor: "#DDD2BF", borderWidth: 1, padding: 10, cornerRadius: 10 };
 
       pendingCharts.forEach(({ canvas, labels, values, colors, items }) => {
         barCharts.push(new Chart(canvas, {
@@ -2509,7 +2822,8 @@
             plugins: {
               legend: { display: false },
               tooltip: {
-                ...tooltipStyle,
+                enabled: false,
+                external: createExternalTooltipHandler(),
                 callbacks: {
                   afterLabel: (context) => {
                     const r = items[context.dataIndex];
@@ -2596,6 +2910,7 @@
       });
 
       if (lineChart) {
+        cleanupExternalTooltip(lineChart);
         lineChart.destroy();
         lineChart = null;
       }
@@ -2622,9 +2937,6 @@
         ? '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", sans-serif'
         : '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans CJK SC", sans-serif';
       const gridColor = isIce ? "rgba(186, 230, 253, 0.10)" : "rgba(115, 97, 78, 0.14)";
-      const tooltipStyle = isIce
-        ? { backgroundColor: "rgba(12, 21, 34, 0.94)", titleColor: "#EEF6FF", bodyColor: "#97B0C9", borderColor: "rgba(186, 230, 253, 0.24)", borderWidth: 1, padding: 10, cornerRadius: 10 }
-        : { backgroundColor: "rgba(255, 253, 248, 0.97)", titleColor: "#2A211A", bodyColor: "#5E5144", borderColor: "#DDD2BF", borderWidth: 1, padding: 10, cornerRadius: 10 };
 
       const ctx = canvas.getContext("2d");
       lineChart = new Chart(ctx, {
@@ -2672,7 +2984,8 @@
               labels: { color: p.textMain, boxWidth: 12, usePointStyle: true, pointStyle: "circle", font: { family: chartFont, size: 11.5, weight: "600" } }
             },
             tooltip: {
-              ...tooltipStyle,
+              enabled: false,
+              external: createExternalTooltipHandler(),
               callbacks: {
                 afterLabel: (context) => {
                   const r = rows[context.dataIndex];
