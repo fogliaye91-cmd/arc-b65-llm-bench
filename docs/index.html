@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'" />
   <title>arc-b65-llm-bench · 交互式基准测试看板</title>
-  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
   <script defer src="assets/data.js"></script>
+  <script id="chartjsScript" async src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.js" integrity="sha384-G436+Z2nlA8+PNoeRvWdxKbvOf8E/y+lYxqht2iBwNHTQDV5CJr3+AGVj8fGZi5t" crossorigin="anonymous"></script>
   <style>
     :root {
       /* Default: 04 暖米纸感 (Warm Paper Editorial) */
@@ -3078,6 +3078,33 @@
       });
     }
 
+    function wireChartJsHydration() {
+      const script = document.getElementById("chartjsScript");
+      if (!script) return;
+      let settled = false;
+      const cleanup = () => {
+        script.removeEventListener("load", hydrateCharts);
+        script.removeEventListener("error", onChartJsError);
+      };
+      const hydrateCharts = () => {
+        if (settled || typeof Chart === "undefined") return;
+        settled = true;
+        cleanup();
+        renderBarChart();
+        renderLineChart();
+      };
+      const onChartJsError = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+      };
+      script.addEventListener("load", hydrateCharts, { once: true });
+      script.addEventListener("error", onChartJsError, { once: true });
+      if (typeof Chart !== "undefined") {
+        hydrateCharts();
+      }
+    }
+
     function bootDashboard() {
       initPaletteBar();
       initFilters();
@@ -3085,8 +3112,12 @@
       initLang();
       applyPalette(state.paletteId, { render: false });
       applyLang({ render: false });
+      const chartReadyAtBoot = typeof Chart !== "undefined";
       updateAll();
       renderLineChart();
+      if (!chartReadyAtBoot) {
+        wireChartJsHydration();
+      }
     }
 
     if (document.readyState === "loading") {
