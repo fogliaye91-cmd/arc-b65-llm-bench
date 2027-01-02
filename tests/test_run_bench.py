@@ -211,6 +211,229 @@ class TestInputValidation(unittest.TestCase):
                 self.assertIn("error:", stderr_buf2.getvalue().lower())
 
 
+class TestCorpusReaderAndLazyCells(unittest.TestCase):
+    @staticmethod
+    def _reference_build_text(target_tokens, corpus_dir):
+        md_files = sorted(Path(corpus_dir).rglob("*.md"))
+        need = target_tokens * 4
+        buf, total = [], 0
+        for f in md_files:
+            t = f.read_text(errors="replace")
+            if not t:
+                continue
+            buf.append(t)
+            total += len(t)
+            if total >= need:
+                break
+        return "\n\n".join(buf)[:need]
+
+    def test_tier_cells_prompt_byte_parity_with_reference_build_text(self):
+        corpus = ROOT / "fixtures" / "corpus"
+        expected_tokens = {
+            "p8192_summarize_g512": (8192, run_bench.SUM_TAIL),
+            "p27000_summarize_g512": (27000, run_bench.SUM_TAIL),
+            "p131071_summarize_g512": (131071, run_bench.SUM_TAIL),
+            "p512_g1": (512, run_bench.CONT_TAIL),
+            "p2048_g1": (2048, run_bench.CONT_TAIL),
+            "p4096_g1": (4096, run_bench.CONT_TAIL),
+            "p8192_g1": (8192, run_bench.CONT_TAIL),
+            "p131071_g1": (131071, run_bench.CONT_TAIL),
+            "p512_g32": (512, run_bench.CONT_TAIL),
+            "p512_g128": (512, run_bench.CONT_TAIL),
+            "p512_g256": (512, run_bench.CONT_TAIL),
+            "p512_g512": (512, run_bench.CONT_TAIL),
+            "p8192_g32": (8192, run_bench.CONT_TAIL),
+            "p8192_g128": (8192, run_bench.CONT_TAIL),
+            "p8192_g256": (8192, run_bench.CONT_TAIL),
+            "p8192_g512": (8192, run_bench.CONT_TAIL),
+            "p131071_g128": (131071, run_bench.CONT_TAIL),
+        }
+        for tier in ("A", "B"):
+            direct = run_bench.tier_cells(tier, corpus)
+            shared = run_bench.tier_cells(
+                tier, corpus, corpus_reader=run_bench.CorpusReader(corpus)
+            )
+            self.assertEqual(direct, shared)
+            for name, (prompt, _mt, _exact) in direct.items():
+                if name == "p0_code_g1024":
+                    self.assertEqual(prompt, run_bench.CODE_P)
+                elif name == "p0_reasoning_g1024":
+                    self.assertEqual(prompt, run_bench.REASON_P)
+                else:
+                    tk, tail = expected_tokens[name]
+                    ref = self._reference_build_text(tk, corpus) + tail
+                    self.assertEqual(prompt, ref, f"prompt mismatch for {tier}:{name}")
+
+    def test_single_rglob_and_minimal_read_text_counts(self):
+        corpus = ROOT / "fixtures" / "corpus"
+        orig_rglob = Path.rglob
+        orig_read = Path.read_text
+
+        def _count_io(fn):
+            counts = {"rglob": 0, "read_text": 0}
+
+            def _wrap_rglob(self_path, pattern, *args, **kwargs):
+                counts["rglob"] += 1
+                return orig_rglob(self_path, pattern, *args, **kwargs)
+
+            def _wrap_read(self_path, *args, **kwargs):
+                counts["read_text"] += 1
+                return orig_read(self_path, *args, **kwargs)
+
+            with mock.patch.object(Path, "rglob", _wrap_rglob), \
+                 mock.patch.object(Path, "read_text", _wrap_read):
+                res = fn()
+            return res, counts
+
+        _, counts_a = _count_io(
+            lambda: run_bench.tier_cells(
+                "A", corpus, corpus_reader=run_bench.CorpusReader(corpus)
+            )
+        )
+        self.assertEqual(counts_a["rglob"], 1)
+        self.assertEqual(counts_a["read_text"], 2)
+
+        _, counts_b_small = _count_io(
+            lambda: run_bench.tier_cells(
+                "B", corpus, cells_filter={"p512_g1", "p512_g32"}
+            )
+        )
+        self.assertEqual(counts_b_small["rglob"], 1)
+        self.assertEqual(counts_b_small["read_text"], 1)
+
+        static_cells, counts_static_direct = _count_io(
+            lambda: run_bench.tier_cells(
+                "A", corpus, cells_filter={"p0_code_g1024"}
+            )
+        )
+        self.assertEqual(list(static_cells.keys()), ["p0_code_g1024"])
+        self.assertEqual(counts_static_direct["rglob"], 0)
+        self.assertEqual(counts_static_direct["read_text"], 0)
+
+        _, counts_static_validated = _count_io(
+            lambda: run_bench.tier_cells(
+                "A",
+                corpus,
+                cells_filter={"p0_code_g1024"},
+                corpus_reader=run_bench.CorpusReader(corpus),
+            )
+        )
+        self.assertEqual(counts_static_validated["rglob"], 1)
+        self.assertEqual(counts_static_validated["read_text"], 1)
+
+    def test_leading_empty_and_whitespace_files_edge_cases(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "00_empty.md").write_text("", encoding="utf-8")
+            (root / "01_body.md").write_text("alpha beta " * 40, encoding="utf-8")
+            reader = run_bench.CorpusReader(root)
+            self.assertEqual(
+                reader.build_text(10),
+                self._reference_build_text(10, root),
+            )
+            self.assertTrue(reader.build_text(10).startswith("alpha beta"))
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "00_empty.md").write_text("", encoding="utf-8")
+            (root / "01_ws.md").write_text("   \n\t\n", encoding="utf-8")
+            (root / "02_body.md").write_text("gamma delta " * 40, encoding="utf-8")
+            reader = run_bench.CorpusReader(root)
+            # Requesting larger size first caches chunks; smaller size that slices only
+            # the leading whitespace-only file must still fail with BenchInputError.
+            self.assertEqual(
+                reader.build_text(20),
+                self._reference_build_text(20, root),
+            )
+            with self.assertRaises(run_bench.BenchInputError):
+                reader.build_text(1)
+            with self.assertRaises(ValueError):
+                run_bench.build_text(1, root)
+
+    def test_oserror_on_deferred_corpus_read_raises_bench_input_error(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            f1 = root / "01_first.md"
+            f2 = root / "02_second.md"
+            f1.write_text("hello world", encoding="utf-8")
+            f2.write_text("second file content", encoding="utf-8")
+            orig_read = Path.read_text
+
+            def _flaky_read(self_path, *args, **kwargs):
+                if self_path == f2:
+                    raise OSError("simulated read error")
+                return orig_read(self_path, *args, **kwargs)
+
+            with mock.patch.object(Path, "read_text", _flaky_read):
+                reader = run_bench.CorpusReader(root)
+                self.assertEqual(reader.build_text(1), "hell")
+                with self.assertRaises(run_bench.BenchInputError):
+                    reader.build_text(100)
+
+    def test_main_validates_corpus_for_static_cells_and_reuses_reader(self):
+        with tempfile.TemporaryDirectory() as td:
+            missing = Path(td) / "no-such-corpus"
+            out_bad = Path(td) / "out_bad"
+
+            def _handler(req_num, path, body):
+                return 200, "text/event-stream", _sse_response(["ok"])
+
+            with _MockServer(_handler) as srv:
+                stderr_buf = io.StringIO()
+                with contextlib.redirect_stderr(stderr_buf):
+                    rc = run_bench.main([
+                        "--url", srv.url,
+                        "--model", "m",
+                        "--suite", "speed",
+                        "--tier", "A",
+                        "--cells", "p0_code_g1024",
+                        "--n", "1",
+                        "--corpus", str(missing),
+                        "--out", str(out_bad),
+                    ])
+                self.assertEqual(rc, 1)
+                self.assertIn("error:", stderr_buf.getvalue().lower())
+                self.assertEqual(len(srv.requests), 0)
+
+                out_ok = Path(td) / "out_ok"
+                corpus = ROOT / "fixtures" / "corpus"
+                orig_rglob = Path.rglob
+                orig_read = Path.read_text
+                counts = {"rglob": 0, "read_text": 0}
+
+                def _wrap_rglob(self_path, pattern, *args, **kwargs):
+                    counts["rglob"] += 1
+                    return orig_rglob(self_path, pattern, *args, **kwargs)
+
+                def _wrap_read(self_path, *args, **kwargs):
+                    if self_path.suffix == ".md":
+                        counts["read_text"] += 1
+                    return orig_read(self_path, *args, **kwargs)
+
+                stdout_buf = io.StringIO()
+                with mock.patch.object(Path, "rglob", _wrap_rglob), \
+                     mock.patch.object(Path, "read_text", _wrap_read), \
+                     contextlib.redirect_stdout(stdout_buf):
+                    rc_ok = run_bench.main([
+                        "--url", srv.url,
+                        "--model", "m",
+                        "--suite", "speed",
+                        "--tier", "A",
+                        "--cells", "p0_code_g1024",
+                        "--n", "1",
+                        "--corpus", str(corpus),
+                        "--out", str(out_ok),
+                    ])
+                self.assertEqual(rc_ok, 0)
+                self.assertEqual(counts["rglob"], 1)
+                self.assertEqual(counts["read_text"], 1)
+                data = json.loads((out_ok / "results.json").read_text(encoding="utf-8"))
+                self.assertEqual(
+                    list(data["suites"]["speed"]["cells"].keys()),
+                    ["p0_code_g1024"],
+                )
+
+
 class TestRetriesAndHttp(unittest.TestCase):
     def test_http_json_retries_transient_503_then_succeeds(self):
         def _handler(req_num, path, body):
