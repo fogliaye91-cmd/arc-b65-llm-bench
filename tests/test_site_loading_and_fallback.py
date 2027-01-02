@@ -159,8 +159,9 @@ class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
                 page.locator('#diffFilter .seg-btn[data-diff="all"]').click()
                 self.assertEqual(page.locator(".prompt-item").count(), 102)
 
-                # Keyboard navigation works
+                # Keyboard navigation works inside #promptList
                 first_title = page.locator("#promptDetail h3").inner_text()
+                page.locator('.prompt-item[tabindex="0"]').focus()
                 page.keyboard.press("ArrowDown")
                 second_title = page.locator("#promptDetail h3").inner_text()
                 self.assertNotEqual(first_title, second_title)
@@ -282,6 +283,185 @@ class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
                 page.locator('.page-tab[data-page="prompts"]').click()
                 page.locator(".prompt-item").first.wait_for(state="visible", timeout=5000)
                 self.assertEqual(page.locator(".prompt-item").count(), 102)
+                self.assertEqual(page_errors, [])
+            finally:
+                browser.close()
+
+    def test_prompt_roving_tabindex_keyboard_search_sync_and_status_announcer(self) -> None:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed")
+
+        with _LocalDocsServer(DOCS_DIR) as srv, sync_playwright() as p:
+            browser = self._launch_browser(p)
+            try:
+                page = browser.new_page()
+                page_errors: list[str] = []
+                page.on("pageerror", lambda err: page_errors.append(str(err)))
+                page.route("https://cdn.jsdelivr.net/**", lambda route: route.abort("failed"))
+
+                page.goto(srv.url, wait_until="networkidle")
+
+                # Dedicated polite status announcer exists with sr-only & ARIA22 attributes,
+                # and stays silent on initial boot and language-only switch.
+                announcer = page.locator("#filterStatusAnnouncer")
+                self.assertEqual(announcer.get_attribute("role"), "status")
+                self.assertEqual(announcer.get_attribute("aria-live"), "polite")
+                self.assertEqual(announcer.get_attribute("aria-atomic"), "true")
+                self.assertIn("sr-only", (announcer.get_attribute("class") or "").split())
+                self.assertEqual(announcer.inner_text().strip(), "")
+
+                page.locator('.lang-btn[data-lang="en"]').click()
+                self.assertEqual(announcer.inner_text().strip(), "")
+                page.locator('.lang-btn[data-lang="zh"]').click()
+                self.assertEqual(announcer.inner_text().strip(), "")
+
+                # Benchmarks tab filters announce localized counts without stealing focus
+                gpu2_btn = page.locator('#gpuFilter .seg-btn[data-gpu="2"]')
+                gpu2_btn.click()
+                self.assertIn("条基准记录", announcer.inner_text())
+                self.assertTrue(
+                    page.evaluate("document.activeElement === document.querySelector('#gpuFilter .seg-btn[data-gpu=\"2\"]')")
+                )
+
+                model_select = page.locator("#modelFilter")
+                second_model = model_select.locator("option").nth(1).get_attribute("value")
+                model_select.focus()
+                model_select.select_option(second_model)
+                self.assertIn("基准记录", announcer.inner_text())
+                self.assertEqual(page.evaluate("document.activeElement && document.activeElement.id"), "modelFilter")
+
+                engine_select = page.locator("#engineFilter")
+                second_engine = engine_select.locator("option").nth(1).get_attribute("value")
+                engine_select.focus()
+                engine_select.select_option(second_engine)
+                self.assertIn("基准记录", announcer.inner_text())
+                self.assertEqual(page.evaluate("document.activeElement && document.activeElement.id"), "engineFilter")
+
+                latest_only = page.locator("#latestOnly")
+                latest_only.focus()
+                latest_only.click()
+                self.assertIn("基准记录", announcer.inner_text())
+                self.assertEqual(page.evaluate("document.activeElement && document.activeElement.id"), "latestOnly")
+
+                # Reset filters and verify search input announces in English
+                page.locator('.lang-btn[data-lang="en"]').click()
+                search_input = page.locator("#searchInput")
+                search_input.focus()
+                search_input.fill("nonexistent-benchmark-query-xyz")
+                page.wait_for_timeout(250)
+                self.assertIn("No matching benchmark records", announcer.inner_text())
+                self.assertEqual(page.evaluate("document.activeElement && document.activeElement.id"), "searchInput")
+
+                # Switch back to Chinese and open Prompts tab
+                page.locator('.lang-btn[data-lang="zh"]').click()
+                page.locator('.page-tab[data-page="prompts"]').click()
+                page.locator(".prompt-item").first.wait_for(state="visible", timeout=5000)
+
+                # Footer hint documents Home and End alongside arrows
+                self.assertIn("Home", page.locator('#page-prompts .footer-note').inner_text())
+                self.assertIn("End", page.locator('#page-prompts .footer-note').inner_text())
+
+                # Roving tabindex: exactly 1 item has tabindex="0", 101 items have tabindex="-1"
+                self.assertEqual(page.locator('#promptList .prompt-item[tabindex="0"]').count(), 1)
+                self.assertEqual(page.locator('#promptList .prompt-item[tabindex="-1"]').count(), 101)
+                self.assertEqual(
+                    page.locator('#promptList .prompt-item[tabindex="0"]').get_attribute("aria-current"),
+                    "true",
+                )
+
+                # Tabbing from #promptSearch to #copyPromptBtn takes exactly 3 Tab presses
+                page.locator("#promptSearch").focus()
+                page.keyboard.press("Tab")
+                self.assertEqual(page.evaluate("document.activeElement && document.activeElement.id"), "exportPromptsBtn")
+                page.keyboard.press("Tab")
+                self.assertTrue(
+                    page.evaluate(
+                        "document.activeElement && document.activeElement.classList.contains('prompt-item') && document.activeElement.tabIndex === 0"
+                    )
+                )
+                page.keyboard.press("Tab")
+                self.assertEqual(page.evaluate("document.activeElement && document.activeElement.id"), "copyPromptBtn")
+
+                # Arrow navigation steps from the focused item rather than stale pState.current
+                first_no = page.locator("#promptList .prompt-item").first.get_attribute("data-no")
+                last_no = page.locator("#promptList .prompt-item").last.get_attribute("data-no")
+                third_no = page.locator("#promptList .prompt-item").nth(2).get_attribute("data-no")
+                fourth_no = page.locator("#promptList .prompt-item").nth(3).get_attribute("data-no")
+
+                page.locator(f'#promptList .prompt-item[data-no="{third_no}"]').focus()
+                page.keyboard.press("ArrowDown")
+                self.assertEqual(
+                    page.evaluate("document.activeElement && document.activeElement.dataset.no"),
+                    fourth_no,
+                )
+                self.assertTrue(page.locator("#promptDetail h3").inner_text().startswith(f"{fourth_no} ·"))
+                self.assertEqual(page.locator('#promptList .prompt-item[tabindex="0"]').count(), 1)
+
+                # Home, ArrowUp wrap to last, ArrowDown wrap to first, End
+                page.keyboard.press("Home")
+                self.assertEqual(
+                    page.evaluate("document.activeElement && document.activeElement.dataset.no"),
+                    first_no,
+                )
+                self.assertTrue(page.locator("#promptDetail h3").inner_text().startswith(f"{first_no} ·"))
+
+                page.keyboard.press("ArrowUp")
+                self.assertEqual(
+                    page.evaluate("document.activeElement && document.activeElement.dataset.no"),
+                    last_no,
+                )
+                self.assertTrue(page.locator("#promptDetail h3").inner_text().startswith(f"{last_no} ·"))
+
+                page.keyboard.press("ArrowDown")
+                self.assertEqual(
+                    page.evaluate("document.activeElement && document.activeElement.dataset.no"),
+                    first_no,
+                )
+
+                page.keyboard.press("End")
+                self.assertEqual(
+                    page.evaluate("document.activeElement && document.activeElement.dataset.no"),
+                    last_no,
+                )
+                self.assertTrue(page.locator("#promptDetail h3").inner_text().startswith(f"{last_no} ·"))
+
+                # #promptSearch syncs #promptDetail without copying and announces count
+                prompt_search = page.locator("#promptSearch")
+                prompt_search.focus()
+                prompt_search.fill("99")
+                page.wait_for_timeout(250)
+                self.assertTrue(page.locator("#promptDetail h3").inner_text().startswith("99 ·"))
+                self.assertNotIn("show", (page.locator("#promptToast").get_attribute("class") or "").split())
+                self.assertIn("条提示词", announcer.inner_text())
+                self.assertEqual(page.evaluate("document.activeElement && document.activeElement.id"), "promptSearch")
+
+                # Non-matching search shows localized empty state in #promptDetail instead of stale content
+                prompt_search.fill("zzzz-no-such-prompt-9999")
+                page.wait_for_timeout(250)
+                self.assertEqual(page.locator("#promptList .prompt-item").count(), 0)
+                self.assertEqual(page.locator("#promptDetail h3").count(), 0)
+                self.assertIn("没有匹配的提示词", page.locator("#promptDetail").inner_text())
+                self.assertIn("没有匹配的提示词", announcer.inner_text())
+
+                # Switching language re-localizes the empty state in #promptDetail
+                page.locator('.lang-btn[data-lang="en"]').click()
+                self.assertIn("No matching prompts", page.locator("#promptDetail").inner_text())
+                self.assertIn("Home", page.locator('#page-prompts .footer-note').inner_text())
+
+                # Clearing search restores list, active selection, and English live-region count
+                prompt_search.fill("")
+                self.assertEqual(page.locator("#promptList .prompt-item").count(), 102)
+                self.assertTrue(page.locator("#promptDetail h3").inner_text().strip())
+                self.assertIn("Showing 102 of 102 prompts", announcer.inner_text())
+
+                # #diffFilter announces localized count without stealing focus
+                hard_btn = page.locator('#diffFilter .seg-btn[data-diff="困难"]')
+                hard_btn.click()
+                hard_count = page.locator("#promptList .prompt-item").count()
+                self.assertIn(f"Showing {hard_count} of 102 prompts", announcer.inner_text())
+                self.assertEqual(page.locator('#promptList .prompt-item[tabindex="0"]').count(), 1)
                 self.assertEqual(page_errors, [])
             finally:
                 browser.close()
