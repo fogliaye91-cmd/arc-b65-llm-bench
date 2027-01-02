@@ -2857,11 +2857,22 @@
       return promptsLoadPromise;
     }
 
+    function hasChinese(text) {
+      return typeof text === "string" && /[\u3400-\u9FFF]/.test(text);
+    }
+
     function promptToast(msg) {
-      const t = document.getElementById("promptToast");
-      t.textContent = msg; t.classList.add("show");
+      const el = document.getElementById("promptToast");
+      if (msg instanceof Node) {
+        el.replaceChildren(msg);
+      } else if (Array.isArray(msg)) {
+        el.replaceChildren(...msg);
+      } else {
+        el.textContent = msg;
+      }
+      el.classList.add("show");
       clearTimeout(promptToast.timer);
-      promptToast.timer = setTimeout(() => t.classList.remove("show"), 1800);
+      promptToast.timer = setTimeout(() => el.classList.remove("show"), 1800);
     }
 
     function getFilteredPrompts() {
@@ -2971,7 +2982,7 @@
           <span>${t("metaDifficulty")} <b>${esc(diffLabel(p.difficulty))}</b></span>
           <span>${t("metaBody")} <b>${esc(p.chars)}</b> ${t("metaChars")}</span>
           <span><b>${esc(p.paragraphs)}</b> ${t("metaParas")}</span>
-          ${p.source ? `<span>${t("metaSource")} <b>${esc(p.source)}</b></span>` : ""}
+          ${p.source ? `<span>${t("metaSource")} <b${hasChinese(p.source) ? ' lang="zh-CN"' : ""}>${esc(p.source)}</b></span>` : ""}
         </div>
         <div class="prompt-actions">
           <button type="button" class="primary" id="copyPromptBtn">${t("copyPrompt")}</button>
@@ -3017,7 +3028,18 @@
         ta.remove();
         if (prevFocus && typeof prevFocus.focus === "function") prevFocus.focus();
       }
-      promptToast(ok ? t("copiedToast", `${p.no} ${p.title}`) : t("copyFail"));
+      if (!ok) {
+        promptToast(t("copyFail"));
+        return;
+      }
+      if (LANG === "en" && hasChinese(p.title)) {
+        const titleSpan = document.createElement("span");
+        titleSpan.lang = "zh-CN";
+        titleSpan.textContent = p.title;
+        promptToast([`Copied "${p.no} `, titleSpan, `"`]);
+        return;
+      }
+      promptToast(t("copiedToast", `${p.no} ${p.title}`));
     }
 
     function initPromptPage() {
