@@ -135,9 +135,11 @@
       letter-spacing: -0.02em;
       color: var(--secondary-text);
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
       line-height: 1.15;
+      overflow-wrap: anywhere;
     }
 
     .title-dot {
@@ -171,6 +173,8 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 6px;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .spec-chip {
@@ -183,9 +187,11 @@
       color: var(--text-main);
       background: var(--bg-subtle);
       border: 1px solid var(--border);
-      border-radius: 999px;
+      border-radius: 16px;
       padding: 3.5px 10px;
-      white-space: nowrap;
+      white-space: normal;
+      max-width: 100%;
+      overflow-wrap: anywhere;
       font-variant-numeric: tabular-nums;
     }
 
@@ -213,12 +219,16 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
+      min-width: 0;
+      max-width: 100%;
     }
     .lang-switch {
       display: inline-flex;
+      flex-wrap: wrap;
+      max-width: 100%;
       background: var(--bg-subtle);
       border: 1px solid var(--border);
-      border-radius: 999px;
+      border-radius: 20px;
       padding: 3px;
       gap: 2px;
     }
@@ -243,12 +253,14 @@
     /* Palette Switcher (2-Theme Unified Pill Toggle: 暖米纸感 | 冰感毛玻璃) */
     .palette-bar {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 2px;
+      max-width: 100%;
       background: var(--bg-subtle);
       border: 1px solid var(--border);
       padding: 3px;
-      border-radius: 999px;
+      border-radius: 20px;
     }
 
     .palette-btn {
@@ -264,7 +276,8 @@
       padding: 5px 12px;
       border-radius: 999px;
       cursor: pointer;
-      white-space: nowrap;
+      white-space: normal;
+      max-width: 100%;
       transition: background-color 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
 
@@ -369,9 +382,8 @@
       font-size: 0.76rem;
       color: var(--text-muted);
       margin: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
 
     /* Controls (Warm Paper Full Pills) */
@@ -394,12 +406,16 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 9px;
+      min-width: 0;
+      max-width: 100%;
     }
 
     .segmented {
       display: inline-flex;
+      flex-wrap: wrap;
+      max-width: 100%;
       background: var(--bg-subtle);
-      border-radius: 999px;
+      border-radius: 20px;
       padding: 3px;
       border: 1px solid var(--border);
       gap: 2px;
@@ -414,7 +430,9 @@
       padding: 6px 13px;
       border-radius: 999px;
       cursor: pointer;
-      white-space: nowrap;
+      white-space: normal;
+      max-width: 100%;
+      text-align: center;
       transition: background-color 150ms var(--ease), color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
 
@@ -430,6 +448,8 @@
       position: relative;
       display: inline-flex;
       align-items: center;
+      min-width: 0;
+      max-width: 100%;
     }
     .search-field svg {
       position: absolute;
@@ -439,7 +459,8 @@
     }
     .search-field input[type="search"] {
       padding-left: 33px;
-      min-width: 210px;
+      min-width: min(210px, 100%);
+      max-width: 100%;
     }
 
     select, input[type="search"] {
@@ -450,6 +471,8 @@
       color: var(--text-main);
       font-size: 0.83rem;
       font-family: inherit;
+      min-width: 0;
+      max-width: 100%;
       transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
 
@@ -552,9 +575,11 @@
       color: var(--text-main);
       background: var(--bg-surface);
       border: 1px solid var(--border);
-      border-radius: 999px;
+      border-radius: 16px;
       padding: 4px 11px;
-      white-space: nowrap;
+      white-space: normal;
+      max-width: 100%;
+      overflow-wrap: anywhere;
       font-variant-numeric: tabular-nums;
     }
     .rig-kv {
@@ -564,9 +589,10 @@
     }
     .rig-kv-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 12px;
+      gap: 4px 12px;
       padding: 9px 2px;
       border-bottom: 1px solid var(--border);
       font-size: 0.82rem;
@@ -587,6 +613,9 @@
       font-size: 0.79rem;
       color: var(--text-main);
       text-align: right;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
       font-variant-numeric: tabular-nums;
     }
     .rig-note {
@@ -811,11 +840,13 @@
     /* Page Tabs (Floating Warm Pill Dock matching :8896) */
     .page-tabs {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 4px;
+      max-width: 100%;
       margin-bottom: 18px;
       padding: 4px;
-      border-radius: 999px;
+      border-radius: 22px;
       background: var(--bg-subtle);
       border: 1px solid var(--border);
       box-shadow: 0 1px 4px rgba(45, 38, 28, 0.04);
@@ -832,6 +863,9 @@
       font-weight: 650;
       cursor: pointer;
       border-radius: 999px;
+      max-width: 100%;
+      white-space: normal;
+      text-align: center;
       transition: color 150ms var(--ease), background-color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
     .page-tab svg { flex-shrink: 0; }
@@ -860,7 +894,8 @@
     }
     .prompt-toolbar input {
       flex: 1;
-      min-width: 220px;
+      min-width: min(220px, 100%);
+      max-width: 100%;
       padding: 9px 12px;
       border-radius: 9px;
       border: 1px solid var(--border);
@@ -896,7 +931,8 @@
       color: var(--text-main);
       padding: 10px 12px;
       display: flex;
-      align-items: center;
+      flex-wrap: wrap;
+      align-items: flex-start;
       gap: 8px;
       cursor: pointer;
       font-family: inherit;
@@ -913,11 +949,10 @@
       min-width: 24px;
     }
     .prompt-item .t {
-      flex: 1;
+      flex: 1 1 12ch;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal;
+      overflow-wrap: anywhere;
       font-weight: 600;
     }
     .prompt-item .sz { font-size: 0.72rem; color: var(--text-muted); flex: none; }
@@ -1147,7 +1182,7 @@
       .container { padding: 14px 14px 48px; }
       header { padding: 14px; }
       .search-field, .search-field input[type="search"] { width: 100%; min-width: 0; }
-      select, input[type="search"], .prompt-toolbar input { font-size: 16px; }
+      select, input[type="search"], .prompt-toolbar input { font-size: max(16px, 0.85rem); }
       .scaling-pills { align-items: flex-start; flex-direction: row; flex-wrap: wrap; }
     }
     @media (prefers-reduced-motion: reduce) {
