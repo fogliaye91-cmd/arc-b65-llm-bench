@@ -161,6 +161,7 @@ class TestDashboardLazyLoadingAndFallback(unittest.TestCase):
 
                 # Keyboard navigation works
                 first_title = page.locator("#promptDetail h3").inner_text()
+                page.locator("#promptList .prompt-item.active").focus()
                 page.keyboard.press("ArrowDown")
                 second_title = page.locator("#promptDetail h3").inner_text()
                 self.assertNotEqual(first_title, second_title)
