@@ -1,0 +1,254 @@
+{
+ "schema": 1,
+ "tool": "arc-b65-llm-bench/run_bench.py",
+ "protocol": "xenithium-standard-v1",
+ "model": "xenithium",
+ "sampling": "server default",
+ "timing_source": "client monotonic, streaming SSE, usage from include_usage",
+ "suites": {
+  "speed": {
+   "suite": "speed",
+   "tier": "A",
+   "n": 3,
+   "cache_state": "cold per measured run (unique entropy prefix)",
+   "cells": {
+    "p0_code_g1024": {
+     "cell": "p0_code_g1024",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 0.0296,
+      "e2e_s": 3.7451,
+      "post_first_rate": 275.36,
+      "cold_input_rate": 1722.97,
+      "tpot_s": 0.0036,
+      "prompt_tokens": 51,
+      "completion_tokens": 1024
+     },
+     "runs": [
+      {
+       "ttft_s": 0.0292,
+       "e2e_s": 3.7451,
+       "prompt_tokens": 50,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 275.3,
+       "tpot_s": 0.00363,
+       "cold_input_rate": 1712.33,
+       "sha256": "49ebb3644d431bc4",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 0.03,
+       "e2e_s": 3.7451,
+       "prompt_tokens": 52,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 275.36,
+       "tpot_s": 0.00363,
+       "cold_input_rate": 1733.33,
+       "sha256": "69ac7693659e62e6",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0296,
+       "e2e_s": 3.2833,
+       "prompt_tokens": 51,
+       "completion_tokens": 1024,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 314.41,
+       "tpot_s": 0.00318,
+       "cold_input_rate": 1722.97,
+       "sha256": "a8a177a5a4ee891d",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p0_reasoning_g1024": {
+     "cell": "p0_reasoning_g1024",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 0.031,
+      "e2e_s": 1.7224,
+      "post_first_rate": 489.2,
+      "cold_input_rate": 2419.35,
+      "tpot_s": 0.002,
+      "prompt_tokens": 76,
+      "completion_tokens": 803
+     },
+     "runs": [
+      {
+       "ttft_s": 0.0319,
+       "e2e_s": 1.7224,
+       "prompt_tokens": 76,
+       "completion_tokens": 828,
+       "finish_reason": "stop",
+       "connect_s": 0.0,
+       "post_first_rate": 489.2,
+       "tpot_s": 0.00204,
+       "cold_input_rate": 2382.45,
+       "sha256": "4ce2ce426d443436",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 0.031,
+       "e2e_s": 1.6206,
+       "prompt_tokens": 75,
+       "completion_tokens": 799,
+       "finish_reason": "stop",
+       "connect_s": 0.0,
+       "post_first_rate": 502.04,
+       "tpot_s": 0.00199,
+       "cold_input_rate": 2419.35,
+       "sha256": "6e8bc7ea7ae922b4",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 0.0305,
+       "e2e_s": 1.785,
+       "prompt_tokens": 77,
+       "completion_tokens": 803,
+       "finish_reason": "stop",
+       "connect_s": 0.0,
+       "post_first_rate": 457.11,
+       "tpot_s": 0.00219,
+       "cold_input_rate": 2524.59,
+       "sha256": "c16e73c164b092b6",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p27000_summarize_g512": {
+     "cell": "p27000_summarize_g512",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 1.7586,
+      "e2e_s": 3.5381,
+      "post_first_rate": 286.89,
+      "cold_input_rate": 10764.24,
+      "tpot_s": 0.0035,
+      "prompt_tokens": 18930,
+      "completion_tokens": 512
+     },
+     "runs": [
+      {
+       "ttft_s": 1.7597,
+       "e2e_s": 3.5409,
+       "prompt_tokens": 18931,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 286.89,
+       "tpot_s": 0.00349,
+       "cold_input_rate": 10758.08,
+       "sha256": "34deac2b902fbe25",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 1.7586,
+       "e2e_s": 3.4578,
+       "prompt_tokens": 18930,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 300.73,
+       "tpot_s": 0.00333,
+       "cold_input_rate": 10764.24,
+       "sha256": "dd02cd2e499ce996",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 1.7549,
+       "e2e_s": 3.5381,
+       "prompt_tokens": 18930,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 286.56,
+       "tpot_s": 0.00349,
+       "cold_input_rate": 10786.94,
+       "sha256": "717e5771986758f0",
+       "run": 3,
+       "short": false
+      }
+     ]
+    },
+    "p131071_summarize_g512": {
+     "cell": "p131071_summarize_g512",
+     "n": 3,
+     "n_valid": 3,
+     "n_short": 0,
+     "median": {
+      "ttft_s": 8.6398,
+      "e2e_s": 10.6455,
+      "post_first_rate": 255.08,
+      "cold_input_rate": 10598.28,
+      "tpot_s": 0.0039,
+      "prompt_tokens": 91567,
+      "completion_tokens": 512
+     },
+     "runs": [
+      {
+       "ttft_s": 8.6422,
+       "e2e_s": 10.6455,
+       "prompt_tokens": 91565,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 255.08,
+       "tpot_s": 0.00392,
+       "cold_input_rate": 10595.1,
+       "sha256": "86d7af70366e2577",
+       "run": 1,
+       "short": false
+      },
+      {
+       "ttft_s": 8.6398,
+       "e2e_s": 10.6812,
+       "prompt_tokens": 91567,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 250.32,
+       "tpot_s": 0.00399,
+       "cold_input_rate": 10598.28,
+       "sha256": "37ee3387179a8986",
+       "run": 2,
+       "short": false
+      },
+      {
+       "ttft_s": 8.6383,
+       "e2e_s": 10.5082,
+       "prompt_tokens": 91567,
+       "completion_tokens": 512,
+       "finish_reason": "length",
+       "connect_s": 0.0,
+       "post_first_rate": 273.28,
+       "tpot_s": 0.00366,
+       "cold_input_rate": 10600.12,
+       "sha256": "02c681c75fdbaca1",
+       "run": 3,
+       "short": false
+      }
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "run_id": "20270102-qwen38-flash-next-arco-51f56e7",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 2,
+  "vram_each_gb": 32.5,
+  "bandwidth_gbs": 608,
+  "topology": "TP2/EP2"
+ },
+ "engine": {
+  "name": "Arco",
+  "version_or_commit": "51f56e7"
+ },
+ "model": {
+  "family": "qwen38-flash-next",
+  "served_name": "qwen38-flash-next",
+  "quant_repo": "omitted (local weights directory)"
+ },
+ "quant_disclosure": {
+  "weights": "int3 g64 GPTQ experts + int4 g64 rest",
+  "activations": "c4096 w8a8-row, PairWire::bf16, lm_head int4-rescore T=16",
+  "kv": "int8"
+ },
+ "runtime": {
+  "context_tokens": 262144,
+  "slots": 1,
+  "sampling": "server default (speed) / temperature=0 greedy (sanity)",
+  "drafter": "DFlash2 (tree=0)"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier": "A",
+  "n": 3,
+  "date_utc": "2027-01-02",
+  "notes": "Arco commit 51f56e7, TP2/EP2, 1 slot, 262K ctx, kv=int8, DFlash2 (tree=0), int3 g64 GPTQ experts, owner-rows TP2 + col-split shared + step graphs + PairWire::bf16 + lm_head int4-rescore T=16, c4096 w8a8-row, load 20.8s, free VRAM 1.74 GiB/card; sanity 12/12 (I:4/4 R:4/4 T:4/4); parity unmeasured"
+ }
+}

@@ -1,0 +1,37 @@
+{
+ "run_id": "20270102-nemochonk-nano-95b-arco-51f56e7",
+ "hardware": {
+  "gpu_model": "Intel Arc Pro B65",
+  "gpu_count": 2,
+  "vram_each_gb": 32.5,
+  "bandwidth_gbs": 608,
+  "topology": "TP2"
+ },
+ "engine": {
+  "name": "Arco",
+  "version_or_commit": "51f56e7"
+ },
+ "model": {
+  "family": "nemochonk-nano-95b-a7b",
+  "served_name": "nemochonk-nano-95b-a7b",
+  "quant_repo": "omitted (local weights directory)"
+ },
+ "quant_disclosure": {
+  "weights": "MXFP4 experts + Q8_0 dense",
+  "activations": "native BF16 XMX DPAS prefill",
+  "kv": "bf16 (100% BF16 KV)"
+ },
+ "runtime": {
+  "context_tokens": 131072,
+  "slots": 1,
+  "sampling": "server default (speed) / temperature=0 greedy (sanity)",
+  "drafter": "DFlash2 (nemo-dblaze-v2)"
+ },
+ "protocol": {
+  "version": "xenithium-standard-v1",
+  "tier": "A",
+  "n": 3,
+  "date_utc": "2027-01-02",
+  "notes": "Arco commit 51f56e7, TP2, 1 slot, 131K ctx, kv=bf16 (native BF16 XMX DPAS prefill, 100% BF16 KV), DFlash2 (nemo-dblaze-v2), MXFP4 experts + Q8_0 dense, load 34.9s, free VRAM ~4.2 GiB/card; sanity 12/12 (I:4/4 R:4/4 T:4/4); Tier A default-sampling reasoning 109.48 tok/s (greedy t=0 no-think qs-256 reference 171.34 tok/s); parity unmeasured"
+ }
+}

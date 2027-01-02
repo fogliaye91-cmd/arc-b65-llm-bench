@@ -1,0 +1,6 @@
+{
+ "spec_parity": {
+  "status": "unmeasured",
+  "note": "parity arm not executed (drafter-on arm only); speed is a speed observation only; sanity 11/12 (I:4/4 R:3/4 T:4/4, R4 JSONDecodeError)"
+ }
+}
