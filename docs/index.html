@@ -369,9 +369,9 @@
       font-size: 0.76rem;
       color: var(--text-muted);
       margin: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      overflow: visible;
+      overflow-wrap: anywhere;
     }
 
     /* Controls (Warm Paper Full Pills) */
@@ -896,7 +896,7 @@
       color: var(--text-main);
       padding: 10px 12px;
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
       cursor: pointer;
       font-family: inherit;
@@ -915,9 +915,9 @@
     .prompt-item .t {
       flex: 1;
       min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow: visible;
+      white-space: normal;
+      overflow-wrap: anywhere;
       font-weight: 600;
     }
     .prompt-item .sz { font-size: 0.72rem; color: var(--text-muted); flex: none; }
